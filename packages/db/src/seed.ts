@@ -1,0 +1,782 @@
+import type { TomOSDataSnapshot } from './types';
+
+export function todayIso(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function formatVnd(amount: number, compact = false): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  if (compact) {
+    if (abs >= 1_000_000_000) {
+      const val = (abs / 1_000_000_000).toFixed(2).replace(/\.?0+$/, '');
+      return `${sign}${val} tỷ ₫`;
+    }
+    if (abs >= 1_000_000) {
+      const val = (abs / 1_000_000).toFixed(1).replace(/\.0$/, '');
+      return `${sign}${val} tr ₫`;
+    }
+  }
+  return `${sign}${Math.round(abs).toLocaleString('vi-VN')} ₫`;
+}
+
+export function createInitialSeedSnapshot(): TomOSDataSnapshot {
+  const today = todayIso(0);
+  const yesterday = todayIso(-1);
+  const twoDaysAgo = todayIso(-2);
+  const threeDaysAgo = todayIso(-3);
+  const tomorrow = todayIso(1);
+  const inThreeDays = todayIso(3);
+
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    profile: {
+      displayName: 'Tom',
+      fullName: 'Nguyễn Việt Dũng',
+      title: 'Product Builder · Platform Architect · Investor',
+      email: 'dungnv@ikameglobal.com',
+      northStar: 'Tự do tài chính bền vững, kiến tạo những sản phẩm để đời và sống trọn vẹn hạnh phúc bên gia đình.',
+      missionStatement:
+        'Mỗi ngày tập trung vào đúng 3 việc tạo đòn bẩy cao nhất, biến ý tưởng thành sản phẩm chạy thật bằng AI, nhân rộng tài sản ròng và giữ nguồn năng lượng tích cực, điềm tĩnh.',
+      freedomTargetVnd: 15_000_000_000,
+      monthlySafeBurnVnd: 35_000_000,
+      principles: [
+        'Đòn bẩy > Bận rộn: Ưu tiên việc tạo giá trị tích lũy dài hạn (Sản phẩm, Tài sản, Hệ thống, Mối quan hệ).',
+        'Build Once, Compound Forever: Mọi công cụ làm ra đều gắn vào Tom’s OS để tái sử dụng suốt đời.',
+        'Năng lượng là gốc rễ của tiền bạc và hạnh phúc: Ngủ đủ, rèn luyện thân thể và giữ tâm trí sáng suốt.',
+        'Chân thành & Hào sảng: Luôn chủ động mang lại giá trị trước cho gia đình, đồng đội và đối tác.',
+      ],
+    },
+    checkins: [
+      {
+        date: yesterday,
+        energyLevel: 4,
+        mood: 'focused',
+        sleepHours: 7.5,
+        morningIntention: 'Hoàn thiện kiến trúc nền tảng sản phẩm & rà soát danh mục tích sản cuối năm.',
+        eveningWins: [
+          'Chốt xong kiến trúc đa ứng dụng cực mượt',
+          'Chạy bộ 5km buổi chiều giữ nhịp tim ổn định',
+          'Ăn tối ấm cúng cùng gia đình không nhìn điện thoại',
+        ],
+        gratitudeNote: 'Biết ơn sức khỏe dồi dào và khả năng biến mọi ý tưởng thành sản phẩm thực tế.',
+        completedMorning: true,
+        completedEvening: true,
+      },
+      {
+        date: today,
+        energyLevel: 5,
+        mood: 'peak',
+        sleepHours: 7.5,
+        morningIntention: 'Đưa Tom’s OS v1.0 lên hoạt động toàn diện và chốt 2 đầu việc đòn bẩy cao nhất.',
+        eveningWins: [],
+        gratitudeNote: '',
+        completedMorning: false,
+        completedEvening: false,
+      },
+    ],
+    goals: [
+      {
+        id: 'goal-platform',
+        period: 'Q4/2026',
+        pillar: 'platform',
+        title: 'Hoàn thiện hệ sinh thái sản phẩm cốt lõi & Nền tảng Tom’s OS để đời',
+        whyItMatters: 'Tạo bệ phóng thống nhất để nhân 5x tốc độ ra mắt các ứng dụng AI và tự động hóa cuộc sống.',
+        status: 'on_track',
+        updatedAt: today,
+        keyResults: [
+          { id: 'kr-1', title: 'Ra mắt kiến trúc chuẩn Native App Kit & Shell đa chủ đề', current: 90, target: 100, unit: '%' },
+          { id: 'kr-2', title: 'Đóng gói & vận hành thực tế các mini-app phục vụ công việc & kiếm tiền', current: 3, target: 5, unit: 'apps' },
+          { id: 'kr-3', title: 'Tiết kiệm thời gian vận hành thủ công mỗi tuần nhờ AI Quân sư', current: 6, target: 8, unit: 'giờ/tuần' },
+        ],
+      },
+      {
+        id: 'goal-wealth',
+        period: 'Q1/2027',
+        pillar: 'wealth',
+        title: 'Mở rộng dòng tiền đa kênh & chạm cột mốc Tài sản ròng tiếp theo',
+        whyItMatters: 'Xây dựng nền tảng tự do tài chính vững chắc, để tiền làm việc cho mình ngay cả khi ngủ.',
+        status: 'on_track',
+        updatedAt: today,
+        keyResults: [
+          { id: 'kr-w1', title: 'Tỷ lệ tiết kiệm & tái đầu tư ròng hàng tháng duy trì kỷ luật', current: 54, target: 55, unit: '%' },
+          { id: 'kr-w2', title: 'Doanh thu định kỳ từ Side-Projects & AI Micro-SaaS', current: 28, target: 50, unit: 'triệu/tháng' },
+          { id: 'kr-w3', title: 'Tài sản ròng tích lũy đạt mốc mục tiêu giai đoạn 1', current: 3.45, target: 4.5, unit: 'tỷ ₫' },
+        ],
+      },
+      {
+        id: 'goal-vitality',
+        period: 'Q4/2026',
+        pillar: 'vitality',
+        title: 'Duy trì thể lực đỉnh cao, tâm trí điềm tĩnh & kết nối sâu với người thân',
+        whyItMatters: 'Thành công và giàu có chỉ trọn vẹn khi cơ thể khỏe mạnh và gia đình luôn tràn ngập tiếng cười.',
+        status: 'watch',
+        updatedAt: yesterday,
+        keyResults: [
+          { id: 'kr-v1', title: 'Số buổi vận động thể chất / chạy bộ mỗi tuần', current: 3, target: 4, unit: 'buổi/tuần' },
+          { id: 'kr-v2', title: 'Giấc ngủ chất lượng trung bình >= 7.5 giờ/đêm', current: 7.3, target: 7.5, unit: 'giờ' },
+          { id: 'kr-v3', title: 'Dành trọn vẹn buổi tối chất lượng hoặc chuyến đi ngắn cùng gia đình', current: 3, target: 4, unit: 'lần/tháng' },
+        ],
+      },
+      {
+        id: 'goal-vision-3y',
+        period: 'Tầm nhìn 3 năm',
+        pillar: 'career',
+        title: 'Trở thành Product Leader & AI Indie Founder sở hữu danh mục tài sản tự vận hành',
+        whyItMatters: 'Hợp nhất đam mê làm sản phẩm xuất sắc với tự do tài chính và tự chủ hoàn toàn về thời gian.',
+        status: 'on_track',
+        updatedAt: today,
+        keyResults: [
+          { id: 'kr-3y-1', title: 'Tài sản ròng hướng tới mốc Tự do Tài chính toàn phần', current: 3.45, target: 15, unit: 'tỷ ₫' },
+          { id: 'kr-3y-2', title: 'Hệ sinh thái sản phẩm số mang lại dòng tiền thụ động/bán thụ động', current: 28, target: 150, unit: 'triệu/tháng' },
+        ],
+      },
+    ],
+    tasks: [
+      {
+        id: 'task-1',
+        title: 'Khởi chạy Tom’s OS v1.0 & kết nối thử nghiệm ứng dụng đầu tiên trên App Studio',
+        notes: 'Kiểm tra luồng chuyển đổi 4 giao diện, chế độ che số dư nhạy cảm và chia sẻ Guest Link.',
+        leverageTier: 'high_leverage',
+        domain: 'compass',
+        status: 'in_progress',
+        dueDate: today,
+        estimatedMinutes: 90,
+        pinnedToday: true,
+        linkedGoalId: 'goal-platform',
+        createdAt: yesterday,
+      },
+      {
+        id: 'task-2',
+        title: 'Phân bổ khoản tích sản định kỳ tháng 12 vào danh mục ETF & Vàng',
+        notes: 'Giữ đúng kỷ luật DCA không phụ thuộc cảm xúc thị trường ngắn hạn.',
+        leverageTier: 'high_leverage',
+        domain: 'wealth',
+        status: 'todo',
+        dueDate: today,
+        estimatedMinutes: 30,
+        pinnedToday: true,
+        linkedGoalId: 'goal-wealth',
+        createdAt: yesterday,
+      },
+      {
+        id: 'task-3',
+        title: 'Hoàn thiện tính năng tự động hóa thanh toán cho dự án AI Micro-SaaS',
+        notes: 'Tối ưu phễu chuyển đổi từ người dùng miễn phí sang gói Pro tháng.',
+        leverageTier: 'high_leverage',
+        domain: 'ventures',
+        status: 'todo',
+        dueDate: tomorrow,
+        estimatedMinutes: 120,
+        pinnedToday: true,
+        linkedVentureId: 'ven-1',
+        createdAt: twoDaysAgo,
+      },
+      {
+        id: 'task-4',
+        title: 'Đặt bàn ăn tối cuối tuần kỷ niệm ấm cúng cùng gia đình',
+        leverageTier: 'momentum',
+        domain: 'life',
+        status: 'todo',
+        dueDate: inThreeDays,
+        estimatedMinutes: 15,
+        pinnedToday: false,
+        linkedGoalId: 'goal-vitality',
+        createdAt: twoDaysAgo,
+      },
+      {
+        id: 'task-5',
+        title: 'Đúc kết ghi chú chiến lược Product-Led Growth vào Tom Brain',
+        leverageTier: 'momentum',
+        domain: 'brain',
+        status: 'done',
+        dueDate: yesterday,
+        estimatedMinutes: 45,
+        pinnedToday: false,
+        createdAt: threeDaysAgo,
+      },
+    ],
+    calendarBlocks: [
+      {
+        id: 'cal-1',
+        title: 'Deep Work: Kiến trúc sản phẩm & Xây dựng tính năng đòn bẩy cao',
+        date: today,
+        startTime: '08:30',
+        endTime: '11:00',
+        category: 'deep_work',
+        location: 'Không gian tập trung · Chế độ Không làm phiền',
+        notes: '90 phút vàng buổi sáng — không mở mạng xã hội hay tin nhắn vụn vặt.',
+      },
+      {
+        id: 'cal-2',
+        title: 'Đồng bộ chiến lược Product & Review tiến độ tuần',
+        date: today,
+        startTime: '14:00',
+        endTime: '15:00',
+        category: 'meeting',
+        location: 'Peak View · Phòng họp Think Big',
+      },
+      {
+        id: 'cal-3',
+        title: 'Rà soát dòng tiền & Danh mục đầu tư cá nhân (15 phút)',
+        date: today,
+        startTime: '17:15',
+        endTime: '17:45',
+        category: 'wealth',
+        location: 'Tom’s OS · Tom Wealth',
+      },
+      {
+        id: 'cal-4',
+        title: 'Chạy bộ 5km & Tái tạo năng lượng chiều',
+        date: today,
+        startTime: '18:15',
+        endTime: '19:00',
+        category: 'health',
+        location: 'Công viên / Hồ Hoàng Cầu',
+      },
+      {
+        id: 'cal-5',
+        title: 'Buổi tối chất lượng bên gia đình & Đọc sách 30 phút',
+        date: today,
+        startTime: '20:00',
+        endTime: '21:30',
+        category: 'family',
+        location: 'Tổ ấm',
+      },
+    ],
+    decisions: [
+      {
+        id: 'dec-1',
+        title: 'Xây dựng Tom’s OS thành nền tảng Monorepo hợp nhất thay vì làm các app rời rạc',
+        date: today,
+        domain: 'Sản phẩm & Sự nghiệp',
+        context: 'Các công cụ tự build bằng AI trước đây nằm rải rác nhiều repo, mất công dựng lại UI/Auth và thiếu kết nối dữ liệu cuộc sống.',
+        chosenOption: 'Kiến trúc Monorepo chuẩn @tom-os/ui + @tom-os/app-kit + @tom-os/bridge với Local-First 0ms & PostgreSQL Sync.',
+        expectedOutcome: 'Rút ngắn 80% thời gian dựng mỗi app mới, mọi dữ liệu quy về một mối để AI Quân sư phân tích chiến lược.',
+        downsideRisk: 'Cần đầu tư kỹ lưỡng phần khung nền tảng ban đầu (đã giải quyết bằng thiết kế module hóa).',
+        reviewDate: todayIso(90),
+        status: 'active',
+      },
+      {
+        id: 'dec-2',
+        title: 'Áp dụng nguyên tắc phân bổ 60% Tài sản tăng trưởng / 25% Phòng thủ / 15% Thanh khoản cơ hội',
+        date: '2026-09-15',
+        domain: 'Đầu tư & Tài sản',
+        context: 'Thị trường tài chính biến động mạnh cuối năm, cần khung kỷ luật để vừa tăng trưởng tài sản vừa ngủ ngon mỗi đêm.',
+        chosenOption: 'Tự động trích 50%+ thu nhập ròng hàng tháng phân bổ thẳng theo tỷ lệ mục tiêu, không lướt sóng cảm tính.',
+        expectedOutcome: 'Lãi kép bền vững 14–18%/năm trong dài hạn, luôn sẵn tiền mặt khi có cơ hội lớn.',
+        downsideRisk: 'Bỏ lỡ một vài nhịp đầu cơ ngắn hạn rủi ro cao (chấp nhận hoàn toàn).',
+        reviewDate: '2027-03-15',
+        status: 'validated',
+        reflection: 'Sau 3 tháng thực hiện, tâm lý cực kỳ vững vàng và hiệu suất danh mục vượt kỳ vọng +11.4%.',
+      },
+    ],
+    accounts: [
+      {
+        id: 'acc-cash',
+        name: 'Tài khoản Thanh khoản & Chi tiêu thông minh',
+        type: 'cash',
+        institution: 'Techcombank Private',
+        balanceVnd: 185_000_000,
+        returnPct: 0.5,
+        liquid: true,
+        updatedAt: today,
+      },
+      {
+        id: 'acc-reserve',
+        name: 'Quỹ Dự phòng An tâm (12 tháng sinh hoạt) & Dry Powder',
+        type: 'savings',
+        institution: 'Tiền gửi Linh hoạt & Chứng chỉ quỹ trái phiếu',
+        balanceVnd: 520_000_000,
+        returnPct: 6.2,
+        liquid: true,
+        updatedAt: today,
+      },
+      {
+        id: 'acc-stocks',
+        name: 'Danh mục Cổ phiếu Tăng trưởng & ETF (VN30 / E1VFVN30)',
+        type: 'stocks',
+        institution: 'SSI / TCBS',
+        balanceVnd: 1_480_000_000,
+        returnPct: 18.4,
+        liquid: true,
+        updatedAt: today,
+      },
+      {
+        id: 'acc-gold',
+        name: 'Vàng Tích sản Dài hạn',
+        type: 'gold',
+        institution: 'SJC / Nhẫn tròn trơn 9999',
+        balanceVnd: 690_000_000,
+        returnPct: 24.1,
+        liquid: true,
+        updatedAt: today,
+      },
+      {
+        id: 'acc-crypto',
+        name: 'Tài sản Số Chiến lược (BTC & ETH Cold Wallet)',
+        type: 'crypto',
+        institution: 'Ledger Cold Vault',
+        balanceVnd: 325_000_000,
+        returnPct: 36.5,
+        liquid: true,
+        updatedAt: today,
+      },
+      {
+        id: 'acc-equity',
+        name: 'Vốn chủ sở hữu Side-Projects & Cổ phần dự án số',
+        type: 'equity',
+        institution: 'Tom Ventures Studio',
+        balanceVnd: 250_000_000,
+        returnPct: 45.0,
+        liquid: false,
+        updatedAt: today,
+      },
+    ],
+    transactions: [
+      {
+        id: 'tx-1',
+        date: todayIso(-4),
+        type: 'income',
+        amountVnd: 58_000_000,
+        category: 'Lương & Thưởng',
+        title: 'Thu nhập chính & thưởng hiệu suất tháng',
+        note: 'Đã tự động trích 55% sang tài khoản tích sản',
+      },
+      {
+        id: 'tx-2',
+        date: twoDaysAgo,
+        type: 'income',
+        amountVnd: 28_500_000,
+        category: 'Side-Project / SaaS',
+        title: 'Doanh thu thuê bao tháng từ sản phẩm AI Workflow Studio',
+        ventureId: 'ven-1',
+      },
+      {
+        id: 'tx-3',
+        date: yesterday,
+        type: 'income',
+        amountVnd: 12_000_000,
+        category: 'Tư vấn / Deal',
+        title: 'Phí cố vấn thiết kế hệ thống Product & AI cho đối tác',
+      },
+      {
+        id: 'tx-4',
+        date: twoDaysAgo,
+        type: 'invest',
+        amountVnd: 45_000_000,
+        category: 'Tích sản Định kỳ (DCA)',
+        title: 'Mua tích lũy chứng chỉ quỹ ETF & Vàng tháng 12',
+      },
+      {
+        id: 'tx-5',
+        date: yesterday,
+        type: 'expense',
+        amountVnd: 18_500_000,
+        category: 'Thiết yếu & Gia đình',
+        title: 'Chi phí sinh hoạt chất lượng cao & chăm sóc gia đình đầu tháng',
+      },
+      {
+        id: 'tx-6',
+        date: today,
+        type: 'expense',
+        amountVnd: 1_450_000,
+        category: 'Đầu tư Bản thân & AI',
+        title: 'Hạ tầng Cloud, tên miền & gói công cụ AI Coding Pro',
+      },
+      {
+        id: 'tx-7',
+        date: yesterday,
+        type: 'expense',
+        amountVnd: 920_000,
+        category: 'Quan hệ & Đối tác',
+        title: 'Cà phê & ăn trưa kết nối cùng Mentor thảo luận hướng sản phẩm 2027',
+      },
+    ],
+    investments: [
+      {
+        id: 'inv-1',
+        symbol: 'FPT / E1VFVN30',
+        name: 'Rổ Cổ phiếu Công nghệ đầu ngành & ETF VN30',
+        assetClass: 'Cổ phiếu & ETF',
+        costBasisVnd: 1_210_000_000,
+        marketValueVnd: 1_480_000_000,
+        targetAllocationPct: 45,
+        thesis: 'Hưởng lợi trực tiếp từ làn sóng chuyển đổi số, AI và tăng trưởng kinh tế Việt Nam 5–10 năm tới.',
+      },
+      {
+        id: 'inv-2',
+        symbol: 'XAU-9999',
+        name: 'Vàng vật chất tích sản phòng thủ lạm phát',
+        assetClass: 'Vàng & Tích sản',
+        costBasisVnd: 540_000_000,
+        marketValueVnd: 690_000_000,
+        targetAllocationPct: 20,
+        thesis: 'Lá chắn bảo toàn sức mua dài hạn qua mọi chu kỳ tiền tệ.',
+      },
+      {
+        id: 'inv-3',
+        symbol: 'MMF / BOND',
+        name: 'Quỹ trái phiếu & Tiền gửi linh hoạt (Dry Powder)',
+        assetClass: 'Quỹ mở & Tiền gửi',
+        costBasisVnd: 500_000_000,
+        marketValueVnd: 520_000_000,
+        targetAllocationPct: 20,
+        thesis: 'Đảm bảo an toàn tuyệt đối cho gia đình và sẵn sàng giải ngân khi thị trường chiết khấu sâu.',
+      },
+      {
+        id: 'inv-4',
+        symbol: 'BTC / ETH',
+        name: 'Tài sản số cốt lõi nắm giữ dài hạn',
+        assetClass: 'Crypto',
+        costBasisVnd: 230_000_000,
+        marketValueVnd: 325_000_000,
+        targetAllocationPct: 15,
+        thesis: 'Tỷ trọng vừa phải tạo biên lợi nhuận đột phá bất đối xứng (Asymmetric Upside).',
+      },
+    ],
+    ventures: [
+      {
+        id: 'ven-1',
+        name: 'AI Prompt & Workflow Kit Pro',
+        tagline: 'Bộ công cụ tự động hóa quy trình Product & Marketing tạo doanh thu thuê bao định kỳ.',
+        stage: 'scaling',
+        monthlyRevenueVnd: 28_500_000,
+        monthlyCostVnd: 1_800_000,
+        hoursInvested: 64,
+        nextMilestone: 'Tích hợp cổng thanh toán tự động & nâng lên 150 khách hàng trả phí',
+        url: 'https://ikame-wireframe-lab.vercel.app',
+      },
+      {
+        id: 'ven-2',
+        name: 'Wireframe & UI Kit Studio',
+        tagline: 'Hệ thống dựng prototype chuẩn doanh nghiệp cực nhanh bằng AI Agent Skill.',
+        stage: 'launched',
+        monthlyRevenueVnd: 12_000_000,
+        monthlyCostVnd: 400_000,
+        hoursInvested: 42,
+        nextMilestone: 'Đóng gói gói bản quyền cho các team Product & Indie Makers',
+        url: 'https://ikame-wireframe-lab.vercel.app',
+      },
+      {
+        id: 'ven-3',
+        name: 'Smart Deal & Asset Radar Bot',
+        tagline: 'Trợ lý quét định giá cổ phiếu / bất động sản & cảnh báo điểm mua đẹp về Tom’s OS.',
+        stage: 'building',
+        monthlyRevenueVnd: 0,
+        monthlyCostVnd: 250_000,
+        hoursInvested: 18,
+        nextMilestone: 'Hoàn thành bản MVP chạy trực tiếp bên trong Tom’s OS qua Bridge SDK',
+      },
+    ],
+    habits: [
+      {
+        id: 'hab-1',
+        title: '90 phút Deep Work buổi sáng cho việc đòn bẩy số 1',
+        category: 'craft',
+        targetPerWeek: 6,
+        unitLabel: 'ngày/tuần',
+        completedDates: [todayIso(-5), todayIso(-4), threeDaysAgo, twoDaysAgo, yesterday],
+      },
+      {
+        id: 'hab-2',
+        title: 'Vận động thể chất / Chạy bộ tối thiểu 30 phút',
+        category: 'body',
+        targetPerWeek: 4,
+        unitLabel: 'buổi/tuần',
+        completedDates: [todayIso(-5), threeDaysAgo, yesterday],
+      },
+      {
+        id: 'hab-3',
+        title: 'Đọc sách / Nghiên cứu sâu 30 phút trước khi ngủ',
+        category: 'mind',
+        targetPerWeek: 5,
+        unitLabel: 'tối/tuần',
+        completedDates: [todayIso(-6), todayIso(-4), twoDaysAgo, yesterday],
+      },
+      {
+        id: 'hab-4',
+        title: 'Kiểm tra dòng tiền & Ghi nhận cơ hội tạo tài sản',
+        category: 'wealth',
+        targetPerWeek: 3,
+        unitLabel: 'lần/tuần',
+        completedDates: [todayIso(-4), twoDaysAgo],
+      },
+    ],
+    memories: [
+      {
+        id: 'mem-1',
+        date: today,
+        title: 'Đặt viên gạch đầu tiên cho Tom’s OS — Hệ điều hành cuộc đời để đời',
+        story: 'Sau nhiều năm ấp ủ và đúc kết kinh nghiệm xây dựng các nền tảng sản phẩm phức tạp, hôm nay chính thức hợp nhất mọi mảnh ghép thành ngôi nhà số của riêng mình.',
+        emotionTag: 'Đột phá',
+        highlightMetric: 'Cột mốc v1.0',
+        toneIndex: 0,
+      },
+      {
+        id: 'mem-2',
+        date: '2026-11-20',
+        title: 'Khoảnh khắc bình yên nhìn lại hành trình tăng trưởng cả sự nghiệp lẫn tài sản năm 2026',
+        story: 'Không còn cảm giác chạy đua vội vã; mọi thứ bắt đầu đi vào quỹ đạo tự chủ, điềm tĩnh và có chiều sâu hơn rất nhiều.',
+        emotionTag: 'Biết ơn',
+        highlightMetric: '+42% Tài sản ròng YoY',
+        toneIndex: 2,
+      },
+      {
+        id: 'mem-3',
+        date: '2026-10-12',
+        title: 'Chuyến nghỉ dưỡng cuối tuần trọn vẹn tiếng cười cùng những người thương yêu nhất',
+        story: 'Tắt toàn bộ thông báo công việc trong 48 giờ, tận hưởng không khí biển thu và nhận ra đây chính là lý do lớn nhất để mình nỗ lực kiếm tiền.',
+        emotionTag: 'Sum vầy',
+        highlightMetric: '100% Hiện diện',
+        toneIndex: 6,
+      },
+    ],
+    bucketList: [
+      {
+        id: 'bkt-1',
+        title: 'Đạt cột mốc Tự do Tài chính Giai đoạn 1 (5 tỷ ₫ tài sản sinh lời ròng)',
+        category: 'Tài sản & Sự nghiệp',
+        targetYear: 2027,
+        completed: false,
+        notes: 'Giữ vững tốc độ tích sản + mở rộng doanh thu từ các sản phẩm số tự vận hành.',
+      },
+      {
+        id: 'bkt-2',
+        title: 'Đưa cả gia đình đi chuyến du lịch trải nghiệm Nhật Bản mùa lá đỏ',
+        category: 'Gia đình & Cống hiến',
+        targetYear: 2027,
+        completed: false,
+        notes: 'Lên lịch trình Kyoto - Tokyo thư thái 9 ngày.',
+      },
+      {
+        id: 'bkt-3',
+        title: 'Hoàn thành cự ly Half-Marathon 21km dưới 2 giờ 10 phút',
+        category: 'Kỹ năng & Sức khỏe',
+        targetYear: 2027,
+        completed: false,
+      },
+      {
+        id: 'bkt-4',
+        title: 'Xây dựng thành công bộ chuẩn Design System & AI Coding Skill riêng',
+        category: 'Tài sản & Sự nghiệp',
+        targetYear: 2026,
+        completed: true,
+        completedAt: '2026-11-30',
+      },
+    ],
+    contacts: [
+      {
+        id: 'con-1',
+        name: 'Gia đình lớn (Bố Mẹ)',
+        initials: 'GĐ',
+        ring: 'inner_family',
+        roleTitle: 'Điểm tựa yêu thương số 1',
+        cadenceDays: 3,
+        lastConnectedDate: twoDaysAgo,
+        favoritesAndNotes: 'Luôn gọi điện hỏi thăm sức khỏe bố mẹ và sắp xếp về ăn cơm cuối tuần.',
+        openPromise: 'Đặt lịch khám sức khỏe tổng quát định kỳ đầu năm cho bố mẹ',
+        avatarTone: 6,
+      },
+      {
+        id: 'con-2',
+        name: 'Anh Đức Long',
+        initials: 'ĐL',
+        ring: 'mentors',
+        roleTitle: 'Product Leader & Mentor đồng hành',
+        birthday: '12-18',
+        cadenceDays: 14,
+        lastConnectedDate: todayIso(-16),
+        favoritesAndNotes: 'Thích cà phê pour-over ít đường, trao đổi sâu về tư duy hệ thống và chiến lược sản phẩm.',
+        openPromise: 'Chia sẻ bản kiến trúc Native App Kit mới nhất để cùng thảo luận',
+        avatarTone: 1,
+      },
+      {
+        id: 'con-3',
+        name: 'Minh Khôi · Indie Founder',
+        initials: 'MK',
+        ring: 'partners',
+        roleTitle: 'Đối tác đồng phát triển AI SaaS',
+        cadenceDays: 10,
+        lastConnectedDate: todayIso(-12),
+        favoritesAndNotes: 'Thế mạnh tăng trưởng Global & SEO/UA, rất hợp làm các sản phẩm Micro-SaaS đánh thị trường quốc tế.',
+        openPromise: 'Gửi bản demo luồng onboarding mới trong tuần này',
+        avatarTone: 2,
+      },
+      {
+        id: 'con-4',
+        name: 'Hội anh em Tri kỷ Đại học',
+        initials: 'TK',
+        ring: 'close_friends',
+        roleTitle: 'Bạn thân 10+ năm',
+        cadenceDays: 30,
+        lastConnectedDate: todayIso(-24),
+        favoritesAndNotes: 'Hẹn gặp gỡ cuối năm ôn chuyện cũ và chia sẻ kế hoạch năm mới.',
+        avatarTone: 5,
+      },
+    ],
+    notes: [
+      {
+        id: 'note-1',
+        title: 'Playbook: Công thức Thẩm định & Ra mắt 1 Mini-App Kiếm Tiền trong 48 Giờ cùng AI',
+        space: 'playbooks',
+        summary: 'Quy trình 5 bước từ phát hiện nỗi đau thật -> dựng MVP chuẩn UI Tom’s OS -> kiểm chứng thanh toán nhanh mà không sa đà kỹ thuật thừa.',
+        readMinutes: 5,
+        pinned: true,
+        updatedAt: today,
+        tags: ['Vibe Coding', 'Indie SaaS', 'Đòn bẩy cao'],
+        content: `## 1. Nguyên tắc chọn bài toán có tiền thật
+Đừng bắt đầu từ công nghệ hay ý tưởng mơ hồ. Chỉ chọn bài toán thỏa mãn ít nhất **2 trong 3 dấu hiệu**:
+- Người dùng đang phải trả tiền hoặc tốn hàng giờ mỗi tuần dùng Excel/công cụ chắp vá để xử lý.
+- Gắn trực tiếp với việc **giúp họ kiếm thêm tiền** hoặc **tiết kiệm chi phí/thời gian đo đếm được**.
+- Có thể tiếp cận 20 người dùng đầu tiên ngay trong mạng lưới quen biết hoặc cộng đồng ngách.
+
+## 2. Dựng siêu tốc trên nền tảng Tom's OS
+1. Chạy \`npm run create-tom-app <ten-ung-dung>\` để khởi tạo khung chuẩn \`@tom-os/ui\` trong 5 giây.
+2. Tập trung 80% thời gian vào **1 màn hình tạo giá trị cốt lõi (Aha Moment)** thay vì làm trang cài đặt rườm rà.
+3. Mở chế độ \`visibility: 'public'\` hoặc \`'shared'\` để lấy link \`/s/<slug>\` gửi ngay cho 5 người dùng thật trải nghiệm.
+
+## 3. Thước đo giữ lại hay dừng sớm
+Sau 14 ngày thử nghiệm: nếu tỷ lệ quay lại tuần thứ 2 đạt trên 30% hoặc có khách sẵn sàng trả phí sớm, lập tức nâng cấp thành dự án chiến lược trong **Tom Ventures**.`,
+      },
+      {
+        id: 'note-2',
+        title: 'Triết lý Tài chính Cá nhân của Tom: Tấn công sắc bén trên nền Phòng thủ bất khả chiến bại',
+        space: 'wealth-biz',
+        summary: 'Cách cấu trúc tháp tài sản 3 tầng giúp tâm trí luôn tự do sáng tạo mà tài sản vẫn tăng trưởng lãi kép đều đặn qua mọi chu kỳ.',
+        readMinutes: 4,
+        pinned: true,
+        updatedAt: twoDaysAgo,
+        tags: ['Tự do tài chính', 'Phân bổ tài sản', 'Tư duy dài hạn'],
+        content: `## Tầng 1: Pháo đài An tâm (Không bao giờ đụng tới để đầu cơ)
+Luôn duy trì tối thiểu **12 tháng chi phí sinh hoạt chuẩn mực** trong tiền gửi linh hoạt / quỹ trái phiếu thanh khoản ngày và Vàng vật chất. Pháo đài này mua cho mình thứ quý giá nhất: **Quyền nói KHÔNG** với những việc ngắn hạn kém chất lượng.
+
+## Tầng 2: Động cơ Lãi kép Tự động (Cổ phiếu đầu ngành & ETF)
+Đều đặn mỗi tháng trích thẳng từ thu nhập ngay ngày đầu tiên nhận tiền. Không đoán đỉnh đáy, chỉ mua thêm mạnh hơn khi thị trường bi quan quá mức.
+
+## Tầng 3: Đòn bẩy Đột phá (Sản phẩm công nghệ tự chủ & Tài sản tăng trưởng cao)
+Nơi biên lợi nhuận lớn nhất nằm ở **Trí tuệ + Code + AI**: xây dựng các sản phẩm số có chi phí biên gần bằng 0 nhưng có thể phục vụ hàng nghìn người.`,
+      },
+      {
+        id: 'note-3',
+        title: 'Đúc kết sách: The Almanack of Naval Ravikant — Làm giàu không dựa vào may mắn',
+        space: 'books',
+        summary: '4 loại đòn bẩy trong kỷ nguyên mới (Lao động, Vốn, Code, Media) và vì sao Hạnh phúc là một kỹ năng có thể rèn luyện mỗi ngày.',
+        readMinutes: 6,
+        pinned: false,
+        updatedAt: '2026-11-25',
+        tags: ['Naval Ravikant', 'Đòn bẩy', 'Hạnh phúc'],
+        content: `## Những tư tưởng cốt lõi áp dụng mỗi ngày
+- **Specific Knowledge (Tri thức đặc thù):** Thứ bạn làm như đang chơi nhưng với người khác lại là công việc khó nhọc — với Tom, đó là giao điểm giữa *Tư duy Hệ thống Sản phẩm*, *Thẩm mỹ Thiết kế Tinh tế* và *Khả năng Thực thi tốc độ cao cùng AI*.
+- **Đòn bẩy không cần xin phép (Permissionless Leverage):** Code và Nội dung làm việc cho bạn 24/7 ngay cả khi bạn đang ngủ hoặc đi du lịch cùng gia đình.
+- **Hạnh phúc là sự vắng bóng của cảm giác thiếu thốn:** Khi hiện diện trọn vẹn trong khoảnh khắc hiện tại, cơ thể khỏe mạnh và tâm trí không bị xé lẻ bởi 100 mối bận tâm vụn vặt, hạnh phúc tự khắc xuất hiện.`,
+      },
+      {
+        id: 'note-4',
+        title: 'Master Prompt: Khung Phản biện Chiến lược Sản phẩm & Mô hình Doanh thu (C-Level Lens)',
+        space: 'prompts',
+        summary: 'Prompt chuyên sâu đóng vai Hội đồng Cố vấn (Product VP, CFO, Growth Lead) soi chiếu lỗ hổng trước khi bắt tay xây dựng sản phẩm lớn.',
+        readMinutes: 3,
+        pinned: false,
+        updatedAt: '2026-11-28',
+        tags: ['Prompt Vault', 'Product Strategy', 'AI'],
+        content: `## Cấu trúc Prompt chuẩn
+\`\`\`text
+Hãy đóng vai Hội đồng Cố vấn gồm 3 góc nhìn độc lập:
+1. Principal Product Architect (tập trung vào giá trị cốt lõi, ma sát người dùng và khả năng giữ chân).
+2. Indie SaaS CFO (tập trung vào biên lợi nhuận, CAC/LTV và tốc độ thu hồi vốn).
+3. Skeptical Target User (người dùng khó tính sẵn sàng từ chối nếu sản phẩm không tốt hơn giải pháp hiện tại gấp 5 lần).
+
+Hãy mổ xẻ thẳng thắn ý tưởng sau đây của tôi, chỉ ra 3 giả định rủi ro nhất và đề xuất bài kiểm chứng nhỏ nhất trong 48 giờ tới:
+[Mô tả ý tưởng tại đây]
+\`\`\``,
+      },
+    ],
+    customApps: [
+      {
+        id: 'capp-wireframe-lab',
+        slug: 'wireframe-lab',
+        name: 'iKame Wireframe Lab',
+        tagline: 'Không gian thử nghiệm hệ thống giao diện đa sản phẩm liền mạch',
+        shortDesc: 'Bản mẫu UX chuẩn mực đã truyền cảm hứng cho kiến trúc Shell đa chủ đề và chuyển cảnh mượt mà trên Tom’s OS.',
+        impactTag: 'Nguồn cảm hứng UX gốc',
+        category: 'Công việc & AI',
+        integrationLevel: 'bridge',
+        url: 'https://ikame-wireframe-lab.vercel.app/',
+        visibility: 'public',
+        sharedEmails: [],
+        pinnedTopbar: true,
+        starred: true,
+        iconMode: 'preset',
+        presetIcon: 'layers',
+        presetColor: 'amber',
+        builtWithAI: true,
+        bridgeSecret: 'tom_bridge_live_wf_01',
+        createdAt: today,
+        launchesCount: 24,
+      },
+      {
+        id: 'capp-compound-calc',
+        slug: 'freedom-simulator',
+        name: 'Freedom Compound Simulator',
+        tagline: 'Mô phỏng lộ trình lãi kép & các kịch bản đạt Tự do Tài chính',
+        shortDesc: 'Mini-app tương tác tính toán điểm rơi tự do tài chính dựa trên tỷ lệ tiết kiệm, lợi suất đầu tư và doanh thu Side-Projects (hỗ trợ chia sẻ Public Link).',
+        impactTag: 'Chạy trực tiếp + Chia sẻ khách mời',
+        category: 'Tài chính & Đầu tư',
+        integrationLevel: 'native',
+        url: '/apps/run/freedom-simulator',
+        visibility: 'public',
+        sharedEmails: [],
+        pinnedTopbar: true,
+        starred: true,
+        iconMode: 'preset',
+        presetIcon: 'chart',
+        presetColor: 'emerald',
+        builtWithAI: true,
+        createdAt: today,
+        launchesCount: 18,
+      },
+      {
+        id: 'capp-focus-pomodoro',
+        slug: 'deep-work-studio',
+        name: 'Deep Work Flow Timer',
+        tagline: 'Đồng hồ 90 phút tập trung sâu đồng bộ thẳng với Việc Đòn Bẩy',
+        shortDesc: 'Công cụ giữ nhịp tập trung cao độ không xao nhãng, hỗ trợ chia sẻ link độc lập cho bạn bè hoặc đồng đội cùng cày dự án.',
+        impactTag: '+2.5h tập trung/ngày',
+        category: 'Đời sống & Sức khỏe',
+        integrationLevel: 'native',
+        url: '/apps/run/deep-work-studio',
+        visibility: 'shared',
+        sharedEmails: ['teammate@ikameglobal.com'],
+        pinnedTopbar: false,
+        starred: true,
+        iconMode: 'preset',
+        presetIcon: 'rocket',
+        presetColor: 'violet',
+        builtWithAI: true,
+        createdAt: yesterday,
+        launchesCount: 15,
+      },
+    ],
+    aiMessages: [
+      {
+        id: 'ai-welcome',
+        role: 'assistant',
+        timestamp: '08:00',
+        text: 'Chào **Tom**! Mình là **Quân sư AI của Tom’s OS** — kết nối trực tiếp với toàn bộ Mục tiêu Quý, Tài sản ròng, Dự án kiếm tiền, Thói quen và Mạng lưới quan hệ của bạn.\n\nBạn có thể hỏi chiến lược (*"Hôm nay làm việc gì tạo đòn bẩy cao nhất?"*, *"Phân tích sức khỏe tài chính tháng này"*) hoặc gõ tự nhiên 1 câu hỗn hợp để mình tự bóc tách thành giao dịch thu chi, lịch trình và đầu việc giúp bạn!',
+        sources: ['Tom Hub', 'Tom Compass', 'Tom Wealth', 'Tom Vitality', 'Tom Brain'],
+        followUps: [
+          'Hôm nay tôi nên ưu tiên 3 việc gì nhất?',
+          'Phân tích bức tranh tài sản & dòng tiền tháng này',
+          'Chi 120k cà phê bàn dự án mới và nhắc mai gửi bản thiết kế',
+        ],
+      },
+    ],
+  };
+}

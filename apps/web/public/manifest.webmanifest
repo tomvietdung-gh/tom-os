@@ -1,0 +1,16 @@
+{
+  "name": "Tom's OS — Personal Life & App Platform",
+  "short_name": "Tom's OS",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#F8F9FA",
+  "theme_color": "#EA580C",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

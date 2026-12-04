@@ -1,0 +1,22 @@
+{
+  "name": "@tom-os/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5180",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4180",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tom-os/app-brain": "*",
+    "@tom-os/app-compass": "*",
+    "@tom-os/app-kit": "*",
+    "@tom-os/app-life": "*",
+    "@tom-os/app-wealth": "*",
+    "@tom-os/bridge": "*",
+    "@tom-os/db": "*",
+    "@tom-os/ui": "*"
+  }
+}

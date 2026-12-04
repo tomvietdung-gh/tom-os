@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#EA580C" />
+    <meta
+      name="description"
+      content="Tom's OS — Hệ điều hành Cuộc đời & Nền tảng Ứng dụng Cá nhân (Thành công · Tài sản · Hạnh phúc · Trí tuệ)"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Tom's OS · Life & App Platform</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('tom-os-theme');
+          if (t === 'light' || t === 'dark' || t === 'sunset' || t === 'forest') {
+            document.documentElement.setAttribute('data-theme', t);
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
