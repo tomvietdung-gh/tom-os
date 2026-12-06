@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Eye, X } from 'lucide-react';
 import { formatVnd, type ThemeMode } from '@tom-os/db';
 
@@ -7,6 +7,9 @@ export interface ToastItem {
   title: string;
   description?: string;
   tone?: 'info' | 'ok' | 'warn' | 'urgent';
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
 }
 
 export interface TomUIContextValue {
@@ -33,6 +36,8 @@ export const THEME_OPTIONS: { id: ThemeMode; label: string; desc: string; swatch
 ];
 
 const TomUIContext = createContext<TomUIContextValue | null>(null);
+const TomToastContext = createContext<{ toasts: ToastItem[]; dismissToast: (id: string) => void } | null>(null);
+const STATIC_BLOOM_COORDS = { x: 0, y: 0, active: false };
 
 export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
@@ -48,13 +53,12 @@ export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem(PRIVACY_STORAGE_KEY) === '1';
   });
+  const privacyMaskedRef = useRef(privacyMasked);
+  privacyMaskedRef.current = privacyMasked;
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [bloomCoords, setBloomCoords] = useState<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const bloomTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -73,12 +77,32 @@ export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [privacyMasked]);
 
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      if (bloomTimerRef.current !== null) {
+        window.clearTimeout(bloomTimerRef.current);
+      }
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
+
+  // Drive radial bloom via DOM attributes/CSS vars directly so dock clicks trigger zero React re-renders
   const triggerBloom = useCallback((x?: number, y?: number) => {
+    if (typeof window === 'undefined') return;
     const bx = x ?? window.innerWidth / 2;
     const by = y ?? 32;
-    setBloomCoords({ x: bx, y: by, active: true });
-    window.setTimeout(() => {
-      setBloomCoords((prev) => ({ ...prev, active: false }));
+    const root = document.documentElement;
+    root.style.setProperty('--os-bloom-x', `${bx}px`);
+    root.style.setProperty('--os-bloom-y', `${by}px`);
+    root.setAttribute('data-blooming', 'true');
+    if (bloomTimerRef.current !== null) {
+      window.clearTimeout(bloomTimerRef.current);
+    }
+    bloomTimerRef.current = window.setTimeout(() => {
+      root.setAttribute('data-blooming', 'false');
+      bloomTimerRef.current = null;
     }, 500);
   }, []);
 
@@ -90,16 +114,24 @@ export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [triggerBloom]
   );
 
-  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3800);
+  const dismissToast = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const duration = toast.durationMs ?? (toast.onAction ? 5500 : 3800);
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, duration);
+    toastTimersRef.current.set(id, timerId);
   }, []);
 
   const togglePrivacyMask = useCallback(() => {
@@ -111,13 +143,13 @@ export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        setPrivacyMasked((prev) => {
-          const next = !prev;
-          pushToast({
-            title: next ? 'Đã bật Privacy Mask (Ẩn số liệu nhạy cảm)' : 'Đã tắt Privacy Mask',
-            description: next ? 'An toàn khi ngồi ở văn phòng hoặc chia sẻ màn hình.' : 'Hiển thị đầy đủ số liệu tài sản.',
-          });
-          return next;
+        const next = !privacyMaskedRef.current;
+        setPrivacyMasked(next);
+        pushToast({
+          title: next ? 'Đã bật Privacy Mask (Ẩn số liệu nhạy cảm)' : 'Đã tắt Privacy Mask',
+          description: next
+            ? 'An toàn khi ngồi ở văn phòng hoặc chia sẻ màn hình.'
+            : 'Hiển thị đầy đủ số liệu tài sản.',
         });
       }
     };
@@ -125,22 +157,27 @@ export const TomUIProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('keydown', onKey);
   }, [pushToast]);
 
+  const uiValue = useMemo<TomUIContextValue>(
+    () => ({
+      theme,
+      setTheme,
+      privacyMasked,
+      togglePrivacyMask,
+      setPrivacyMasked,
+      toasts: [],
+      pushToast,
+      dismissToast,
+      bloomCoords: STATIC_BLOOM_COORDS,
+      triggerBloom,
+    }),
+    [theme, setTheme, privacyMasked, togglePrivacyMask, pushToast, dismissToast, triggerBloom]
+  );
+
+  const toastValue = useMemo(() => ({ toasts, dismissToast }), [toasts, dismissToast]);
+
   return (
-    <TomUIContext.Provider
-      value={{
-        theme,
-        setTheme,
-        privacyMasked,
-        togglePrivacyMask,
-        setPrivacyMasked,
-        toasts,
-        pushToast,
-        dismissToast,
-        bloomCoords,
-        triggerBloom,
-      }}
-    >
-      {children}
+    <TomUIContext.Provider value={uiValue}>
+      <TomToastContext.Provider value={toastValue}>{children}</TomToastContext.Provider>
     </TomUIContext.Provider>
   );
 };
@@ -163,6 +200,15 @@ export const PrivacyValue: React.FC<{
 }> = ({ amountVnd, compact = false, rawText, className }) => {
   const { privacyMasked } = useTomUI();
   const [peeking, setPeeking] = useState(false);
+  const peekTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (peekTimerRef.current !== null) {
+        window.clearTimeout(peekTimerRef.current);
+      }
+    };
+  }, []);
 
   const formatted = rawText ?? formatVnd(amountVnd ?? 0, compact);
   if (!privacyMasked || peeking) {
@@ -176,7 +222,13 @@ export const PrivacyValue: React.FC<{
       onClick={(e) => {
         e.stopPropagation();
         setPeeking(true);
-        window.setTimeout(() => setPeeking(false), 3000);
+        if (peekTimerRef.current !== null) {
+          window.clearTimeout(peekTimerRef.current);
+        }
+        peekTimerRef.current = window.setTimeout(() => {
+          setPeeking(false);
+          peekTimerRef.current = null;
+        }, 3000);
       }}
     >
       •••••• ₫ <Eye size={11} style={{ verticalAlign: 'middle', opacity: 0.7 }} />
@@ -198,7 +250,18 @@ export const PageHeader: React.FC<{
   tabs?: TabDefinition[];
   activeTab?: string;
   onTabChange?: (tabId: string) => void;
-}> = ({ breadcrumbs, title, subtitle, actions, tabs, activeTab, onTabChange }) => (
+  /** Keep horizontal tabs visible on desktop even when the Sidebar is expanded (use for in-page filters not mirrored in Sidebar) */
+  keepTabsOnDesktopSidebar?: boolean;
+}> = ({
+  breadcrumbs,
+  title,
+  subtitle,
+  actions,
+  tabs,
+  activeTab,
+  onTabChange,
+  keepTabsOnDesktopSidebar = false,
+}) => (
   <header className="os-page-header">
     <div className="os-page-header-row">
       <div style={{ minWidth: 0 }}>
@@ -219,7 +282,10 @@ export const PageHeader: React.FC<{
     </div>
 
     {tabs && tabs.length > 0 && onTabChange && (
-      <div className="os-tabs" role="tablist">
+      <div
+        className={`os-tabs ${keepTabsOnDesktopSidebar ? '' : 'os-tabs-sidebar-mirror'}`}
+        role="tablist"
+      >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab;
           return (
@@ -315,9 +381,25 @@ export const Drawer: React.FC<{
   subtitle?: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, subtitle, children }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="os-backdrop" style={{ justifyContent: 'flex-end', padding: 0 }} onClick={onClose}>
+    <div
+      className="os-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      style={{ justifyContent: 'flex-end', padding: 0 }}
+      onClick={onClose}
+    >
       <aside className="os-drawer" onClick={(e) => e.stopPropagation()}>
         <div className="os-modal-head">
           <div>
@@ -402,7 +484,7 @@ function renderInlineFormatting(line: string): React.ReactNode[] {
   });
 }
 
-export const RichMarkdown: React.FC<{ content: string; className?: string }> = ({
+export const RichMarkdown: React.FC<{ content: string; className?: string }> = memo(({
   content,
   className,
 }) => {
@@ -479,25 +561,165 @@ export const RichMarkdown: React.FC<{ content: string; className?: string }> = (
   });
 
   return <div className={`os-prose ${className ?? ''}`}>{elements}</div>;
+});
+
+export interface TrendPoint {
+  label: string;
+  value: number;
+  formattedValue?: string;
+}
+
+export const TrendLineChart: React.FC<{
+  points: TrendPoint[];
+  height?: number;
+  colorVar?: string;
+  emptyText?: string;
+  formatValue?: (v: number) => string;
+}> = ({
+  points,
+  height = 148,
+  colorVar = 'var(--primary)',
+  emptyText = 'Cần ít nhất 2 mốc dữ liệu để vẽ biểu đồ xu hướng.',
+  formatValue,
+}) => {
+  if (points.length < 2) {
+    return (
+      <div
+        style={{
+          padding: '18px 14px',
+          borderRadius: 10,
+          background: 'var(--surface-2)',
+          color: 'var(--muted)',
+          fontSize: 12.5,
+          textAlign: 'center',
+        }}
+      >
+        {emptyText}
+      </div>
+    );
+  }
+
+  const width = 520;
+  const padX = 24;
+  const padY = 18;
+  const vals = points.map((p) => p.value);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const range = maxVal - minVal || 1;
+
+  const coords = points.map((p, idx) => {
+    const x = padX + (idx / (points.length - 1)) * (width - padX * 2);
+    const y = padY + (1 - (p.value - minVal) / range) * (height - padY * 2);
+    return { ...p, x, y };
+  });
+
+  const linePath = coords
+    .map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+    .join(' ');
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${(height - padY).toFixed(1)} L${coords[0].x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
+
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  const fmt = (p: TrendPoint) => p.formattedValue ?? (formatValue ? formatValue(p.value) : String(p.value));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        style={{ width: '100%', height, display: 'block', overflow: 'visible' }}
+        role="img"
+        aria-label="Biểu đồ xu hướng"
+      >
+        <line
+          x1={padX}
+          y1={height - padY}
+          x2={width - padX}
+          y2={height - padY}
+          stroke="var(--border)"
+          strokeDasharray="3 3"
+        />
+        <line
+          x1={padX}
+          y1={padY}
+          x2={width - padX}
+          y2={padY}
+          stroke="var(--border)"
+          strokeDasharray="3 3"
+        />
+        <path d={areaPath} fill={colorVar} opacity={0.12} />
+        <path
+          d={linePath}
+          fill="none"
+          stroke={colorVar}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {coords.map((c, idx) => (
+          <circle
+            key={`${c.label}-${idx}`}
+            cx={c.x}
+            cy={c.y}
+            r={idx === coords.length - 1 ? 4.5 : 3}
+            fill={idx === coords.length - 1 ? colorVar : 'var(--surface)'}
+            stroke={colorVar}
+            strokeWidth={2}
+          >
+            <title>{`${c.label}: ${fmt(c)}`}</title>
+          </circle>
+        ))}
+      </svg>
+      <div
+        className="tabular"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: 11.5,
+          color: 'var(--muted)',
+        }}
+      >
+        <span>
+          {first.label} · <strong>{fmt(first)}</strong>
+        </span>
+        <span>
+          {last.label} · <strong style={{ color: 'var(--text)' }}>{fmt(last)}</strong>
+        </span>
+      </div>
+    </div>
+  );
 };
 
 export const ToastStack: React.FC = () => {
-  const { toasts, dismissToast } = useTomUI();
-  if (toasts.length === 0) return null;
+  const toastCtx = useContext(TomToastContext);
+  if (!toastCtx || toastCtx.toasts.length === 0) return null;
+  const { toasts, dismissToast } = toastCtx;
   return (
     <div className="os-toast-stack" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className="os-toast">
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)' }}>{t.title}</div>
             {t.description && (
               <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{t.description}</div>
             )}
           </div>
+          {t.onAction && t.actionLabel && (
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              style={{ flexShrink: 0 }}
+              onClick={() => {
+                t.onAction?.();
+                dismissToast(t.id);
+              }}
+            >
+              {t.actionLabel}
+            </button>
+          )}
           <button
             type="button"
             className="btn-icon"
-            style={{ width: 24, height: 24 }}
+            style={{ width: 24, height: 24, flexShrink: 0 }}
             onClick={() => dismissToast(t.id)}
             aria-label="Đóng thông báo"
           >

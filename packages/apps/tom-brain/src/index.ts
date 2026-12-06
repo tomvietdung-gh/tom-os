@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -11,9 +12,16 @@ import {
   Wallet,
 } from 'lucide-react';
 import { defineTomApp, type TomAppManifest } from '@tom-os/app-kit';
-import { DeepWorkStudioMiniApp } from './DeepWorkStudioMiniApp';
-import { FreedomSimulatorMiniApp } from './FreedomSimulatorMiniApp';
-import { TomBrainApp } from './TomBrainApp';
+
+const TomBrainApp = lazy(() =>
+  import('./TomBrainApp').then((m) => ({ default: m.TomBrainApp }))
+);
+const FreedomSimulatorMiniApp = lazy(() =>
+  import('./FreedomSimulatorMiniApp').then((m) => ({ default: m.FreedomSimulatorMiniApp }))
+);
+const DeepWorkStudioMiniApp = lazy(() =>
+  import('./DeepWorkStudioMiniApp').then((m) => ({ default: m.DeepWorkStudioMiniApp }))
+);
 
 export const tomBrainManifest: TomAppManifest = defineTomApp({
   id: 'tom-brain',
@@ -167,7 +175,7 @@ export const freedomSimulatorManifest: TomAppManifest = defineTomApp({
           icon: Wallet,
         },
         {
-          to: '/studio',
+          to: '/apps',
           label: 'Quay về App Studio',
           icon: Layers,
         },
@@ -219,7 +227,7 @@ export const deepWorkStudioManifest: TomAppManifest = defineTomApp({
           icon: Compass,
         },
         {
-          to: '/studio',
+          to: '/apps',
           label: 'Quay về App Studio',
           icon: Layers,
         },
@@ -242,10 +250,3 @@ export const builtInShareableApps: TomAppManifest[] = [
   freedomSimulatorManifest,
   deepWorkStudioManifest,
 ];
-
-export { TomBrainApp } from './TomBrainApp';
-export { FreedomSimulatorMiniApp } from './FreedomSimulatorMiniApp';
-export { DeepWorkStudioMiniApp } from './DeepWorkStudioMiniApp';
-export * from './spaces';
-export * from './NoteEditorModal';
-export * from './NoteReaderView';

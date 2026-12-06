@@ -29,6 +29,10 @@ async function verifyOwnerGoogleToken(idToken) {
     );
     if (!res.ok) return { ok: false };
     const claims = await res.json();
+    const expectedAud = process.env.GOOGLE_CLIENT_ID;
+    if (expectedAud && claims.aud !== expectedAud) {
+      return { ok: false, reason: 'invalid_audience' };
+    }
     const email = (claims.email || '').trim().toLowerCase();
     const allowed = getAllowedOwnerEmails();
     if (!claims.email_verified || !allowed.includes(email)) {
@@ -47,4 +51,26 @@ async function verifyOwnerGoogleToken(idToken) {
   }
 }
 
-export { OWNER_COOKIE, parseCookies, getAllowedOwnerEmails, verifyOwnerGoogleToken };
+async function requireOwnerIfConfigured(req) {
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    return { ok: true, mode: 'local_sovereign' };
+  }
+  const cookies = parseCookies(req);
+  const token = cookies[OWNER_COOKIE];
+  if (!token) {
+    return { ok: false, status: 401, error: 'Unauthorized: Owner session required' };
+  }
+  const verified = await verifyOwnerGoogleToken(token);
+  if (!verified.ok) {
+    return { ok: false, status: 403, error: 'Forbidden: Owner verification failed' };
+  }
+  return { ok: true, user: verified.user };
+}
+
+export {
+  OWNER_COOKIE,
+  parseCookies,
+  getAllowedOwnerEmails,
+  verifyOwnerGoogleToken,
+  requireOwnerIfConfigured,
+};

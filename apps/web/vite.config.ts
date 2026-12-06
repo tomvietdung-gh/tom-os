@@ -21,23 +21,41 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-router')) {
+        manualChunks(rawId) {
+          const id = rawId.replace(/\\/g, '/');
+          if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/react-router') ||
+            id.includes('/node_modules/scheduler/')
+          ) {
             return 'vendor-react';
           }
-          if (id.includes('packages/apps/tom-compass') || id.includes('packages\\apps\\tom-compass')) {
-            return 'app-compass';
+          if (
+            id.includes('/packages/db/') ||
+            id.includes('/packages/ui/') ||
+            id.includes('/packages/app-kit/')
+          ) {
+            return 'os-core';
           }
-          if (id.includes('packages/apps/tom-wealth') || id.includes('packages\\apps\\tom-wealth')) {
-            return 'app-wealth';
+          if (id.includes('/packages/bridge-sdk/')) {
+            return 'os-bridge';
           }
-          if (id.includes('packages/apps/tom-life') || id.includes('packages\\apps\\tom-life')) {
-            return 'app-life';
-          }
-          if (id.includes('packages/apps/tom-brain') || id.includes('packages\\apps\\tom-brain')) {
-            return 'app-brain';
-          }
+          // Keep lightweight manifests & storage helpers in os-core so app chunks stay 100% lazy
+          const isManifestOrLite =
+            id.endsWith('/src/index.ts') ||
+            id.endsWith('/src/manifest.ts') ||
+            id.endsWith('/src/manifest.tsx') ||
+            id.endsWith('/src/pokerStorage.ts');
+          if (isManifestOrLite && id.includes('/packages/apps/')) return 'os-core';
+
+          if (id.includes('/packages/apps/tom-compass/')) return 'app-compass';
+          if (id.includes('/packages/apps/tom-wealth/')) return 'app-wealth';
+          if (id.includes('/packages/apps/tom-life/')) return 'app-life';
+          if (id.includes('/packages/apps/tom-brain/')) return 'app-brain';
+          if (id.includes('/packages/apps/mtt-poker-academy/')) return 'app-poker';
+          return undefined;
         },
       },
     },

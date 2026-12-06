@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Calendar,
+  CheckCircle2,
   Compass,
   Eye,
   EyeOff,
@@ -12,17 +14,23 @@ import {
   Palette,
   Search,
   Sparkles,
+  Target,
+  Timer,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
 import { formatVnd, todayIso, useTomStore } from '@tom-os/db';
+import { useTomShell } from '@tom-os/app-kit';
 import { THEME_OPTIONS, useTomUI } from '@tom-os/ui';
+import { ALL_NATIVE_MANIFESTS } from '../registry/appRegistry';
 
 interface CommandAction {
   id: string;
   group: string;
   title: string;
   subtitle: string;
+  keywords?: string[];
   icon: React.ReactNode;
   run: () => void;
 }
@@ -36,7 +44,8 @@ export const CommandPaletteModal: React.FC<{
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const { data, addTask, addTransaction } = useTomStore();
+  const { data, addTask, addTransaction, addNote, addCalendarBlock } = useTomStore();
+  const { startFocusSession } = useTomShell();
   const { privacyMasked, togglePrivacyMask, setTheme, pushToast } = useTomUI();
 
   useEffect(() => {
@@ -121,6 +130,21 @@ export const CommandPaletteModal: React.FC<{
         icon: <Palette size={16} />,
         run: () => setTheme(th.id),
       })),
+      ...ALL_NATIVE_MANIFESTS.flatMap((manifest) =>
+        (manifest.quickCommands ?? []).map((cmd) => ({
+          id: `manifest-${manifest.id}-${cmd.id}`,
+          group: manifest.name,
+          title: cmd.label,
+          subtitle: cmd.subtitle,
+          keywords: cmd.keywords,
+          icon: <Sparkles size={16} />,
+          run: () => {
+            if (cmd.route) {
+              navigate(cmd.route);
+            }
+          },
+        }))
+      ),
       ...data.customApps.map((app) => ({
         id: `capp-${app.id}`,
         group: 'Ứng dụng của Tom',
@@ -190,6 +214,83 @@ export const CommandPaletteModal: React.FC<{
       });
     }
 
+    if (trimmed.startsWith('/note ') && trimmed.length > 6) {
+      const noteBody = trimmed.slice(6).trim();
+      dynamic.push({
+        id: 'dyn-note',
+        group: 'Thực thi Tức thì',
+        title: `Lưu ghi chú nhanh vào Tom Brain: "${noteBody}"`,
+        subtitle: 'Tự tạo bài ghi chú mới trong Product & AI',
+        icon: <BookOpen size={16} />,
+        run: () => {
+          addNote({
+            title: noteBody.length > 60 ? `${noteBody.slice(0, 60)}…` : noteBody,
+            space: 'product-ai',
+            summary: 'Ghi nhanh từ Hộp lệnh Cmd+K',
+            content: `## Ghi chú nhanh\n${noteBody}`,
+            tags: ['Quick Capture'],
+            pinned: false,
+            readMinutes: 2,
+          });
+          pushToast({ title: 'Đã lưu vào Tom Brain', description: noteBody });
+        },
+      });
+    }
+
+    const slashCal = trimmed.match(/^\/cal\s+(\d{1,2})[:h](\d{2})?\s+(.+)/i);
+    if (slashCal) {
+      const sh = String(Math.min(23, Number(slashCal[1]))).padStart(2, '0');
+      const sm = slashCal[2] ?? '00';
+      const eh = String(Math.min(23, Number(slashCal[1]) + 1)).padStart(2, '0');
+      const title = slashCal[3].trim();
+      dynamic.push({
+        id: 'dyn-cal',
+        group: 'Thực thi Tức thì',
+        title: `Xếp lịch hôm nay ${sh}:${sm}–${eh}:${sm}: "${title}"`,
+        subtitle: 'Thêm trực tiếp vào Lịch Time-blocking',
+        icon: <Calendar size={16} />,
+        run: () => {
+          addCalendarBlock({
+            title,
+            date: todayIso(0),
+            startTime: `${sh}:${sm}`,
+            endTime: `${eh}:${sm}`,
+            category: 'deep_work',
+          });
+          pushToast({ title: `Đã xếp lịch ${sh}:${sm}–${eh}:${sm}`, description: title });
+        },
+      });
+    }
+
+    if (trimmed.startsWith('/focus ') && trimmed.length > 7) {
+      const focusTitle = trimmed.slice(7).trim();
+      dynamic.push({
+        id: 'dyn-focus',
+        group: 'Thực thi Tức thì',
+        title: `Bắt đầu phiên Deep Work 50 phút: "${focusTitle}"`,
+        subtitle: 'Mở đồng hồ tập trung nổi ngay trên màn hình',
+        icon: <Timer size={16} />,
+        run: () => {
+          startFocusSession({ title: focusTitle, minutes: 50 });
+        },
+      });
+    }
+
+    const pokerDayMatch = trimmed.match(/^(?:ngày|day|poker)\s*(\d{1,2})$/i);
+    if (pokerDayMatch) {
+      const dayNum = Number(pokerDayMatch[1]);
+      if (dayNum >= 1 && dayNum <= 27) {
+        dynamic.push({
+          id: `dyn-poker-day-${dayNum}`,
+          group: 'MTT Poker Academy',
+          title: `Mở bài học MTT Poker · Ngày ${String(dayNum).padStart(2, '0')}`,
+          subtitle: 'Nhảy thẳng tới bài giảng & checklist thực chiến',
+          icon: <Sparkles size={16} />,
+          run: () => navigate(`/apps/run/mtt-poker-academy/learn/day-${dayNum}`),
+        });
+      }
+    }
+
     if (trimmed.length > 2) {
       dynamic.push({
         id: 'dyn-ask-ai',
@@ -203,16 +304,125 @@ export const CommandPaletteModal: React.FC<{
 
     if (!trimmed) return baseActions;
     const q = trimmed.toLowerCase();
+
+    // Universal Data Search across Tom's real personal vault
+    const dataMatches: CommandAction[] = [];
+
+    for (const note of data.notes) {
+      if (
+        note.title.toLowerCase().includes(q) ||
+        note.summary.toLowerCase().includes(q) ||
+        note.tags.some((t) => t.toLowerCase().includes(q))
+      ) {
+        dataMatches.push({
+          id: `data-note-${note.id}`,
+          group: 'Dữ liệu của bạn · Tom Brain',
+          title: note.title,
+          subtitle: note.summary || `Không gian ${note.space}`,
+          icon: <BookOpen size={16} />,
+          run: () => navigate(`/brain?note=${encodeURIComponent(note.id)}`),
+        });
+      }
+    }
+
+    for (const task of data.tasks) {
+      if (task.title.toLowerCase().includes(q)) {
+        dataMatches.push({
+          id: `data-task-${task.id}`,
+          group: 'Dữ liệu của bạn · Việc Đòn Bẩy',
+          title: task.title,
+          subtitle: `${task.status === 'done' ? 'Đã xong' : `Hạn ${task.dueDate}`} · ${task.estimatedMinutes} phút`,
+          icon: <CheckCircle2 size={16} />,
+          run: () => navigate('/compass/tasks'),
+        });
+      }
+    }
+
+    for (const goal of data.goals) {
+      if (goal.title.toLowerCase().includes(q) || goal.whyItMatters.toLowerCase().includes(q)) {
+        dataMatches.push({
+          id: `data-goal-${goal.id}`,
+          group: 'Dữ liệu của bạn · Mục tiêu OKR',
+          title: `[${goal.period}] ${goal.title}`,
+          subtitle: goal.whyItMatters || `${goal.keyResults.length} Key Results`,
+          icon: <Target size={16} />,
+          run: () => navigate('/compass'),
+        });
+      }
+    }
+
+    for (const contact of data.contacts) {
+      if (
+        contact.name.toLowerCase().includes(q) ||
+        contact.roleTitle.toLowerCase().includes(q)
+      ) {
+        dataMatches.push({
+          id: `data-contact-${contact.id}`,
+          group: 'Dữ liệu của bạn · Tom Circle',
+          title: contact.name,
+          subtitle: `${contact.roleTitle} · Gần nhất ${contact.lastConnectedDate}`,
+          icon: <Users size={16} />,
+          run: () => navigate('/life/circle'),
+        });
+      }
+    }
+
+    for (const acc of data.accounts) {
+      if (acc.name.toLowerCase().includes(q) || acc.institution.toLowerCase().includes(q)) {
+        dataMatches.push({
+          id: `data-acc-${acc.id}`,
+          group: 'Dữ liệu của bạn · Tom Wealth',
+          title: acc.name,
+          subtitle: `${acc.institution} · ${privacyMasked ? '•••••• ₫' : formatVnd(acc.balanceVnd, true)}`,
+          icon: <Wallet size={16} />,
+          run: () => navigate('/wealth'),
+        });
+      }
+    }
+
+    for (const ven of data.ventures) {
+      if (ven.name.toLowerCase().includes(q)) {
+        dataMatches.push({
+          id: `data-ven-${ven.id}`,
+          group: 'Dữ liệu của bạn · Tom Ventures',
+          title: ven.name,
+          subtitle: `Giai đoạn ${ven.stage} · ${ven.nextMilestone}`,
+          icon: <Wallet size={16} />,
+          run: () => navigate('/wealth/ventures'),
+        });
+      }
+    }
+
     return [
       ...dynamic,
+      ...dataMatches.slice(0, 12),
       ...baseActions.filter(
         (item) =>
           item.title.toLowerCase().includes(q) ||
           item.subtitle.toLowerCase().includes(q) ||
-          item.group.toLowerCase().includes(q)
+          item.group.toLowerCase().includes(q) ||
+          Boolean(item.keywords?.some((kw) => kw.toLowerCase().includes(q)))
       ),
     ];
-  }, [addTask, addTransaction, baseActions, onOpenAiSpotlight, pushToast, query]);
+  }, [
+    addCalendarBlock,
+    addNote,
+    addTask,
+    addTransaction,
+    baseActions,
+    data.accounts,
+    data.contacts,
+    data.goals,
+    data.notes,
+    data.tasks,
+    data.ventures,
+    navigate,
+    onOpenAiSpotlight,
+    privacyMasked,
+    pushToast,
+    query,
+    startFocusSession,
+  ]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -267,7 +477,7 @@ export const CommandPaletteModal: React.FC<{
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm ứng dụng, chuyển trang, hoặc gõ /task ..., /chi 120k ăn trưa..."
+            placeholder="Tìm ghi chú, công việc, liên hệ, bài Poker, hoặc gõ /task, /chi, /note, /cal, /focus..."
             style={{
               flex: 1,
               border: 0,
@@ -293,48 +503,64 @@ export const CommandPaletteModal: React.FC<{
           ) : (
             filtered.map((item, idx) => {
               const isSelected = idx === activeIdx;
+              const showGroupHeader = idx === 0 || filtered[idx - 1].group !== item.group;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIdx(idx)}
-                  onClick={() => executeItem(item)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    padding: '10px 12px',
-                    borderRadius: 9,
-                    border: 0,
-                    background: isSelected ? 'var(--primary-light)' : 'transparent',
-                    color: isSelected ? 'var(--primary-text)' : 'var(--text)',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-                    <span
+                <React.Fragment key={item.id}>
+                  {showGroupHeader && (
+                    <div
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        background: isSelected ? 'var(--surface)' : 'var(--surface-2)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
+                        padding: idx === 0 ? '4px 12px 4px' : '10px 12px 4px',
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: 'var(--muted)',
                       }}
                     >
-                      {item.icon}
-                    </span>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600 }}>{item.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{item.subtitle}</div>
+                      {item.group}
                     </div>
-                  </div>
-                  <ArrowRight size={14} style={{ opacity: isSelected ? 1 : 0.35, flexShrink: 0 }} />
-                </button>
+                  )}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => executeItem(item)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '10px 12px',
+                      borderRadius: 9,
+                      border: 0,
+                      background: isSelected ? 'var(--primary-light)' : 'transparent',
+                      color: isSelected ? 'var(--primary-text)' : 'var(--text)',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 8,
+                          background: isSelected ? 'var(--surface)' : 'var(--surface-2)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.icon}
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 600 }}>{item.title}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{item.subtitle}</div>
+                      </div>
+                    </div>
+                    <ArrowRight size={14} style={{ opacity: isSelected ? 1 : 0.35, flexShrink: 0 }} />
+                  </button>
+                </React.Fragment>
               );
             })
           )}
@@ -353,7 +579,7 @@ export const CommandPaletteModal: React.FC<{
             gap: 8,
           }}
         >
-          <span>Mẹo nhanh: Gõ <code>/task Tên việc</code> hoặc <code>/chi 85k cà phê</code> để lưu trong 1 giây</span>
+          <span>Mẹo nhanh: <code>/task</code> · <code>/chi 85k ...</code> · <code>/note</code> · <code>/cal 14:00 ...</code> · <code>/focus ...</code></span>
           <span>↑↓ Di chuyển · Enter Thực thi</span>
         </div>
       </div>

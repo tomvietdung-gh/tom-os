@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Check,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Link2,
   List,
   Pin,
+  Play,
   Plus,
   Search,
   Sparkles,
@@ -20,6 +22,7 @@ import {
   type LeverageTier,
   type TaskStatus,
 } from '@tom-os/db';
+import { useTomShell } from '@tom-os/app-kit';
 import { EmptyState, KpiStrip, Modal, useTomUI } from '@tom-os/ui';
 import {
   catPillStyle,
@@ -50,8 +53,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
     toggleTaskDone,
     toggleTaskPinToday,
     deleteTask,
+    restoreTask,
   } = useTomStore();
+  const { startFocusSession } = useTomShell();
   const { pushToast } = useTomUI();
+  const navigate = useNavigate();
 
   const today = todayIso(0);
 
@@ -557,6 +563,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           : 'Hoàn thành xuất sắc!',
                         description: task.title,
                         tone: isDone ? 'info' : 'ok',
+                        actionLabel: !isDone && task.linkedGoalId ? 'Cập nhật OKR' : undefined,
+                        onAction:
+                          !isDone && task.linkedGoalId ? () => navigate('/compass') : undefined,
                       });
                     }}
                     style={{
@@ -666,6 +675,24 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <option value="done">Hoàn thành</option>
                         </select>
 
+                        {!isDone && (
+                          <button
+                            type="button"
+                            className="btn btn-soft btn-sm"
+                            style={{ height: 28, padding: '0 8px', fontSize: 11.5 }}
+                            title="Bắt đầu đồng hồ tập trung sâu cho việc này"
+                            onClick={() =>
+                              startFocusSession({
+                                title: task.title,
+                                minutes: task.estimatedMinutes || 50,
+                                taskId: task.id,
+                              })
+                            }
+                          >
+                            <Play size={11.5} /> Focus
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           className="btn-icon"
@@ -677,6 +704,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             pushToast({
                               title: 'Đã xóa đầu việc',
                               description: task.title,
+                              actionLabel: 'Hoàn tác',
+                              onAction: () => restoreTask(task),
                             });
                           }}
                         >
@@ -924,7 +953,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           type="button"
                           className="btn-icon"
                           style={{ width: 28, height: 28 }}
-                          onClick={() => deleteTask(task.id)}
+                          onClick={() => {
+                            deleteTask(task.id);
+                            pushToast({
+                              title: 'Đã xóa đầu việc',
+                              description: task.title,
+                              actionLabel: 'Hoàn tác',
+                              onAction: () => restoreTask(task),
+                            });
+                          }}
                           aria-label={`Xóa ${task.title}`}
                         >
                           <Trash2 size={14} />

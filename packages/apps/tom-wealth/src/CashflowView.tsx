@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Layers,
   Plus,
@@ -23,8 +25,10 @@ import {
 type TxFilter = 'all' | CashflowTx['type'];
 
 export const CashflowView: React.FC = () => {
-  const { data, wealthMetrics, addTransaction, deleteTransaction } = useTomStore();
+  const { data, wealthMetrics, addTransaction, deleteTransaction, restoreTransaction } = useTomStore();
   const { pushToast } = useTomUI();
+  const navigate = useNavigate();
+  const hasFamAgent = data.customApps.some((a) => a.slug === 'famagent');
 
   // Filter & Search
   const [txFilter, setTxFilter] = useState<TxFilter>('all');
@@ -132,6 +136,36 @@ export const CashflowView: React.FC = () => {
 
   return (
     <>
+      {hasFamAgent && (
+        <section
+          className="os-card spotlight"
+          style={{
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+              Sổ thu chi gia đình hàng ngày đang chạy trên FamAgent
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+              Dùng FamAgent cho hóa đơn &amp; chi tiêu gia đình (có AI quét hóa đơn), còn Tom Wealth ghi nhận các dòng tiền lớn, lương thưởng và khoản DCA tích sản.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            onClick={() => navigate('/apps/run/famagent')}
+          >
+            Mở FamAgent <ArrowRight size={13} />
+          </button>
+        </section>
+      )}
+
       {/* 1. 4-Cell Cashflow KPI Strip */}
       <KpiStrip
         items={[
@@ -624,6 +658,8 @@ export const CashflowView: React.FC = () => {
                               title: 'Đã xóa giao dịch',
                               description: tx.title,
                               tone: 'info',
+                              actionLabel: 'Hoàn tác',
+                              onAction: () => restoreTransaction(tx),
                             });
                           }}
                           aria-label={`Xóa giao dịch ${tx.title}`}

@@ -29,7 +29,7 @@ import {
 type BrainFilterMode = 'all' | 'pinned' | KnowledgeSpace;
 
 export const TomBrainApp: React.FC = () => {
-  const { data, addNote, updateNote, togglePinNote, deleteNote } = useTomStore();
+  const { data, addNote, updateNote, togglePinNote, deleteNote, restoreNote } = useTomStore();
   const { openAiSpotlight } = useTomShell();
   const { pushToast } = useTomUI();
   const location = useLocation();
@@ -227,6 +227,8 @@ export const TomBrainApp: React.FC = () => {
       title: 'Đã xóa ghi chú khỏi Tom Brain',
       description: target?.title ?? 'Ghi chú đã được gỡ bỏ.',
       tone: 'warn',
+      actionLabel: target ? 'Hoàn tác' : undefined,
+      onAction: target ? () => restoreNote(target) : undefined,
     });
   };
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -209,25 +209,36 @@ export const DeepWorkStudioMiniApp: React.FC = () => {
     [focusIntention, selectedPreset.label, soundEnabled]
   );
 
+  const endTimeRef = useRef<number | null>(null);
+  const secondsLeftRef = useRef<number>(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
+  const recordCompletedRef = useRef(recordCompletedSession);
+  recordCompletedRef.current = recordCompletedSession;
+
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      endTimeRef.current = null;
+      return;
+    }
 
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(timer);
-          setIsRunning(false);
-          setJustCompletedBanner(true);
-          const earnedMins = Math.max(1, Math.round(totalDurationSeconds / 60));
-          recordCompletedSession(earnedMins);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    endTimeRef.current = Date.now() + secondsLeftRef.current * 1000;
 
+    const tick = () => {
+      if (endTimeRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0) {
+        endTimeRef.current = null;
+        setIsRunning(false);
+        setJustCompletedBanner(true);
+        const earnedMins = Math.max(1, Math.round(totalDurationSeconds / 60));
+        recordCompletedRef.current(earnedMins);
+      }
+    };
+
+    const timer = window.setInterval(tick, 500);
     return () => window.clearInterval(timer);
-  }, [isRunning, totalDurationSeconds, recordCompletedSession]);
+  }, [isRunning, totalDurationSeconds]);
 
   const handleSelectPreset = (preset: SprintPreset) => {
     setIsRunning(false);

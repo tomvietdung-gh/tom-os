@@ -298,7 +298,7 @@ export const VenturesView: React.FC = () => {
           <button
             type="button"
             className="btn btn-soft"
-            onClick={() => navigate('/studio')}
+            onClick={() => navigate('/apps')}
           >
             <Layers size={15} />
             <span>Mở App Studio</span>
@@ -550,7 +550,7 @@ export const VenturesView: React.FC = () => {
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
-                        onClick={() => navigate('/studio')}
+                        onClick={() => navigate('/apps')}
                       >
                         <Layers size={12} />
                         <span>Gắn App Studio</span>

@@ -11,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { todayIso, useTomStore, type DailyCheckin, type HabitRitual } from '@tom-os/db';
-import { EmptyState, Modal, useTomUI } from '@tom-os/ui';
+import { EmptyState, Modal, TrendLineChart, useTomUI } from '@tom-os/ui';
 import {
   ENERGY_LABELS,
   getLast7Days,
@@ -69,7 +69,7 @@ export const VitalityView: React.FC<VitalityViewProps> = ({
   onOpenHabitModal,
   onCloseHabitModal,
 }) => {
-  const { data, upsertTodayCheckin, addHabit, toggleHabitDate, deleteHabit } = useTomStore();
+  const { data, upsertTodayCheckin, addHabit, toggleHabitDate, deleteHabit, restoreHabit } = useTomStore();
   const { pushToast } = useTomUI();
 
   const today = todayIso(0);
@@ -604,6 +604,30 @@ export const VitalityView: React.FC<VitalityViewProps> = ({
         )}
       </section>
 
+      {/* 30-Day Energy Trend Chart */}
+      {data.checkins.length > 0 && (
+        <section className="os-card">
+          <div className="os-card-head">
+            <h2 className="os-card-title">
+              <Zap size={16} style={{ color: 'var(--primary)' }} /> Biểu đồ Năng lượng 30 ngày gần nhất
+            </h2>
+            <span className="os-badge ok tabular">{Math.min(30, data.checkins.length)} ngày check-in</span>
+          </div>
+          <TrendLineChart
+            points={[...data.checkins]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(-30)
+              .map((c) => ({
+                label: c.date.slice(5),
+                value: c.energyLevel,
+                formattedValue: `${c.energyLevel}/5 ⚡ (${c.sleepHours}h ngủ)`,
+              }))}
+            colorVar="var(--ok-fg)"
+            emptyText="Check-in ít nhất 2 ngày để xem đường xu hướng năng lượng và giấc ngủ."
+          />
+        </section>
+      )}
+
       {/* 2. 7-Day Interactive Habit Matrix */}
       <section className="os-card" aria-label="Ma trận Thói quen 7 ngày">
         <div className="os-card-head" style={{ flexWrap: 'wrap' }}>
@@ -833,6 +857,8 @@ export const VitalityView: React.FC<VitalityViewProps> = ({
                             pushToast({
                               title: 'Đã gỡ thói quen khỏi danh sách',
                               description: habit.title,
+                              actionLabel: 'Hoàn tác',
+                              onAction: () => restoreHabit(habit),
                             });
                           }}
                         >

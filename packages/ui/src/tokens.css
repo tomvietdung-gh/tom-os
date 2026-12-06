@@ -4,8 +4,6 @@
  * WCAG AA Contrast Verified | Vietnamese-First 8-Role Type Scale | Tabular Nums
  * ============================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
 :root,
 [data-theme='light'] {
   --font-primary: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -253,6 +251,7 @@ a {
   position: relative;
 }
 
+:root[data-blooming='true'] .os-shell::after,
 .os-shell[data-blooming='true']::after {
   content: '';
   position: fixed;
@@ -1101,8 +1100,53 @@ a {
 }
 
 /* ============================================================================
- * Responsive Contract (1100px / 960px / 640px)
+ * Responsive Contract (1280px / 1100px / 960px / 640px)
  * ============================================================================ */
+.show-mobile {
+  display: none !important;
+}
+
+/* Hide redundant PageHeader sub-tabs on desktop when Sidebar already shows the same navigation */
+@media (min-width: 961px) {
+  .os-shell[data-sidebar-collapsed='false'] .os-tabs-sidebar-mirror {
+    display: none;
+  }
+}
+
+/* Compact pinned app labels on 13-inch laptops to keep Topbar Dock clean */
+@media (max-width: 1280px) {
+  .os-dock-pinned-label {
+    display: none;
+  }
+}
+
+/* Mobile Sidebar Backdrop & Native-Like Bottom Tab Bar */
+.os-mobile-backdrop {
+  display: none;
+}
+
+.os-bottom-nav {
+  display: none;
+}
+
+/* Floating Mini Focus Timer Dock */
+.os-mini-timer {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 65;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--primary-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 @media (max-width: 1100px) {
   .os-asymmetric,
   .os-grid-3 {
@@ -1132,11 +1176,60 @@ a {
   .os-sidebar:not(.mobile-open) {
     display: none;
   }
+  .os-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: var(--nav-height) 0 0 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(2px);
+  }
+  .os-dock-nav {
+    display: none;
+  }
+  .os-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 48;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+  }
+  .os-bottom-nav-item {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 8px;
+  }
+  .os-bottom-nav-item.active {
+    color: var(--primary-text);
+    font-weight: 700;
+  }
   .os-main {
-    padding: 16px;
+    padding: 16px 16px 86px;
+  }
+  .os-mini-timer {
+    right: 12px;
+    bottom: 76px;
   }
   .hide-mobile {
     display: none !important;
+  }
+  .show-mobile {
+    display: inline-flex !important;
   }
 }
 

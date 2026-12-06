@@ -1,8 +1,24 @@
+import { lazy } from 'react';
 import { Compass, Heart, Sparkles, Users } from 'lucide-react';
 import { defineTomApp } from '@tom-os/app-kit';
-import { todayIso } from '@tom-os/db';
-import { countOverdueContacts } from './helpers';
-import { TomLifeApp } from './TomLifeApp';
+import { todayIso, type CircleContact } from '@tom-os/db';
+
+const TomLifeApp = lazy(() =>
+  import('./TomLifeApp').then((m) => ({ default: m.TomLifeApp }))
+);
+
+function countOverdueContactsLite(contacts: CircleContact[], today: string): number {
+  const todayMs = Date.parse(today);
+  if (!Number.isFinite(todayMs)) return 0;
+  let count = 0;
+  for (const c of contacts) {
+    const lastMs = Date.parse(c.lastConnectedDate);
+    if (!Number.isFinite(lastMs)) continue;
+    const gap = Math.round((todayMs - lastMs) / 86_400_000);
+    if (gap >= c.cadenceDays) count += 1;
+  }
+  return count;
+}
 
 export const tomLifeManifest = defineTomApp({
   id: 'tom-life',
@@ -23,7 +39,7 @@ export const tomLifeManifest = defineTomApp({
     'Personal CRM (Tom Circle)',
   ],
   sidebar: (snapshot) => {
-    const overdueCount = countOverdueContacts(snapshot.contacts, todayIso(0));
+    const overdueCount = countOverdueContactsLite(snapshot.contacts, todayIso(0));
     return [
       {
         title: 'Đời sống & Kết nối',
@@ -88,5 +104,4 @@ export const tomLifeManifest = defineTomApp({
   RootComponent: TomLifeApp,
 });
 
-export { TomLifeApp };
 export default tomLifeManifest;

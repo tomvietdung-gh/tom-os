@@ -180,8 +180,11 @@ export async function generateCopilotResponse(params: {
   data: TomOSDataSnapshot;
   signals: TodaySignalItem[];
   wealthMetrics: ComputedWealthMetrics;
+  activeRoute?: string;
+  activeNoteTitle?: string;
+  activeNoteSummary?: string;
 }): Promise<AiChatMessage> {
-  const { prompt, data, signals, wealthMetrics } = params;
+  const { prompt, data, signals, wealthMetrics, activeRoute, activeNoteTitle, activeNoteSummary } = params;
   const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   const proposals = extractNaturalLanguageProposals(prompt);
 
@@ -199,6 +202,10 @@ export async function generateCopilotResponse(params: {
           freedomProgressPct: wealthMetrics.freedomProgressPct,
           savingsRatePct: wealthMetrics.savingsRatePct,
           goalsCount: data.goals.length,
+          activeRoute: activeRoute || '/home',
+          activeNote: activeNoteTitle
+            ? { title: activeNoteTitle, summary: activeNoteSummary || '' }
+            : undefined,
         },
       }),
     });

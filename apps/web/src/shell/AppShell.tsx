@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { todayIso, useTomStore } from '@tom-os/db';
-import { TomShellContext, type AppNavSection } from '@tom-os/app-kit';
+import { TomShellContext, type AppNavSection, type FocusSessionRequest } from '@tom-os/app-kit';
 import {
   CustomAppTile,
   SuiteAppGlyph,
@@ -31,6 +31,9 @@ import {
 import { findNativeManifestByPath } from '../registry/appRegistry';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { AiSpotlightModal } from './AiSpotlightModal';
+import { FloatingFocusTimer } from './FloatingFocusTimer';
+
+const SIDEBAR_COLLAPSED_KEY = 'tom-os-sidebar-collapsed';
 
 const FIXED_CORE_DOCK: { id: CoreSuiteId; label: string; to: string }[] = [
   { id: 'hub', label: 'Tom Hub', to: '/home' },
@@ -40,6 +43,14 @@ const FIXED_CORE_DOCK: { id: CoreSuiteId; label: string; to: string }[] = [
   { id: 'brain', label: 'Brain', to: '/brain' },
 ];
 
+const MOBILE_BOTTOM_NAV: { id: CoreSuiteId | 'apps'; label: string; to: string }[] = [
+  { id: 'hub', label: 'Hub', to: '/home' },
+  { id: 'compass', label: 'Compass', to: '/compass' },
+  { id: 'wealth', label: 'Wealth', to: '/wealth' },
+  { id: 'life', label: 'Vitality', to: '/life' },
+  { id: 'apps', label: 'Apps', to: '/apps' },
+];
+
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { data, signals, recordAppLaunch } = useTomStore();
   const {
@@ -47,25 +58,37 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setTheme,
     privacyMasked,
     togglePrivacyMask,
-    bloomCoords,
     triggerBloom,
   } = useTomUI();
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [themePopoverOpen, setThemePopoverOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
+  const [focusSession, setFocusSession] = useState<FocusSessionRequest | null>(null);
   const themeMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0');
+    } catch {
+      // Ignore storage error
+    }
+  }, [sidebarCollapsed]);
 
   const activeManifest = findNativeManifestByPath(location.pathname);
   const isHomeArea =
     location.pathname === '/home' ||
     location.pathname === '/' ||
+    location.pathname.startsWith('/onboarding') ||
     location.pathname.startsWith('/apps') ||
     location.pathname.startsWith('/assistant') ||
     location.pathname.startsWith('/settings');
@@ -115,68 +138,94 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate, triggerBloom]);
 
-  const pinnedApps = data.customApps.filter((a) => a.pinnedTopbar);
+  const pinnedApps = useMemo(
+    () => data.customApps.filter((a) => a.pinnedTopbar),
+    [data.customApps]
+  );
   const today = todayIso(0);
-  const todayBlocks = data.calendarBlocks.filter((b) => b.date === today);
-  const todayCheckin = data.checkins.find((c) => c.date === today);
+  const todayBlocks = useMemo(
+    () => data.calendarBlocks.filter((b) => b.date === today),
+    [data.calendarBlocks, today]
+  );
+  const todayCheckin = useMemo(
+    () => data.checkins.find((c) => c.date === today),
+    [data.checkins, today]
+  );
 
   // Dynamic Context-Aware Sidebar Sections
-  const sidebarSections: AppNavSection[] = activeManifest
-    ? activeManifest.sidebar(data)
-    : [
-        {
-          title: 'Điều hành Cá nhân',
-          items: [
+  const sidebarSections: AppNavSection[] = useMemo(
+    () =>
+      activeManifest
+        ? activeManifest.sidebar(data)
+        : [
             {
-              to: '/home',
-              label: 'Trạm Hôm Nay (Hub)',
-              icon: Home,
-              badge: signals.length > 0 ? signals.length : undefined,
-              badgeTone: 'urgent',
-            },
-            {
-              to: '/apps',
-              label: 'Tom App Studio',
-              icon: Layers,
-              badge: data.customApps.length,
-            },
-            {
-              to: '/assistant',
-              label: 'Quân sư AI Toàn màn hình',
-              icon: Bot,
-            },
-            {
-              to: '/settings',
-              label: 'Cài đặt & Life Vault',
-              icon: Settings,
+              title: 'Điều hành Cá nhân',
+              items: [
+                {
+                  to: '/home',
+                  label: 'Trạm Hôm Nay (Hub)',
+                  icon: Home,
+                  badge: signals.length > 0 ? signals.length : undefined,
+                  badgeTone: 'urgent',
+                },
+                {
+                  to: '/onboarding',
+                  label: 'Thiết lập nhanh',
+                  icon: Sparkles,
+                  badge: data.profile.onboardingCompleted ? undefined : 'Mới',
+                  badgeTone: 'neutral',
+                },
+                {
+                  to: '/apps',
+                  label: 'Tom App Studio',
+                  icon: Layers,
+                  badge: data.customApps.length,
+                },
+                {
+                  to: '/assistant',
+                  label: 'Quân sư AI Toàn màn hình',
+                  icon: Bot,
+                },
+                {
+                  to: '/settings',
+                  label: 'Cài đặt & Life Vault',
+                  icon: Settings,
+                },
+              ],
             },
           ],
-        },
-      ];
+    [activeManifest, data, signals.length]
+  );
 
-  const openAiSpotlight = (prefillPrompt?: string) => {
+  const openCommandPalette = useCallback(() => setCmdOpen(true), []);
+  const openAiSpotlight = useCallback((prefillPrompt?: string) => {
     if (prefillPrompt) setAiInitialPrompt(prefillPrompt);
     setAiOpen(true);
-  };
+  }, []);
+  const startFocusSession = useCallback((request: FocusSessionRequest) => {
+    setFocusSession({ ...request });
+  }, []);
+
+  const shellContextValue = useMemo(
+    () => ({
+      isGuestMode: false,
+      openCommandPalette,
+      openAiSpotlight,
+      startFocusSession,
+    }),
+    [openCommandPalette, openAiSpotlight, startFocusSession]
+  );
+
+  const backupAgeDays = useMemo(() => {
+    if (!data.lastBackupAt) return null;
+    const ms = Date.parse(data.lastBackupAt);
+    if (!Number.isFinite(ms)) return null;
+    return Math.max(0, Math.floor((Date.now() - ms) / 86_400_000));
+  }, [data.lastBackupAt]);
 
   return (
-    <TomShellContext.Provider
-      value={{
-        isGuestMode: false,
-        openCommandPalette: () => setCmdOpen(true),
-        openAiSpotlight,
-      }}
-    >
-      <div
-        className="os-shell"
-        data-blooming={bloomCoords.active ? 'true' : 'false'}
-        style={
-          {
-            '--os-bloom-x': `${bloomCoords.x}px`,
-            '--os-bloom-y': `${bloomCoords.y}px`,
-          } as React.CSSProperties
-        }
-      >
+    <TomShellContext.Provider value={shellContextValue}>
+      <div className="os-shell" data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}>
         {/* Persistent Topbar */}
         <header className="os-topbar">
           <div className="os-topbar-left">
@@ -191,8 +240,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
             <button
               type="button"
-              className="btn-icon"
-              style={{ display: 'none' }}
+              className="btn-icon show-mobile"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Menu di động"
             >
@@ -275,7 +323,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     uploadedIconDataUrl={app.uploadedIconDataUrl}
                     size={18}
                   />
-                  <span className="hide-mobile">{app.name}</span>
+                  <span className="hide-mobile os-dock-pinned-label">{app.name}</span>
                 </button>
               );
             })}
@@ -414,6 +462,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         {/* Main Workspace Body */}
         <div className="os-body">
+          {mobileOpen && (
+            <div
+              className="os-mobile-backdrop"
+              aria-hidden="true"
+              onClick={() => setMobileOpen(false)}
+            />
+          )}
           <aside
             className={`os-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
           >
@@ -527,9 +582,22 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   {data.profile.fullName}
                 </div>
               </div>
-              <span className="os-badge ok" style={{ fontSize: 10.5 }}>
-                0ms Local
-              </span>
+              <Link
+                to="/settings"
+                className={`os-badge ${backupAgeDays !== null && backupAgeDays >= 7 ? 'warn' : 'ok'}`}
+                style={{ fontSize: 10.5 }}
+                title={
+                  backupAgeDays === null
+                    ? 'Local-First 0ms · Bấm để sao lưu Life Vault'
+                    : `Sao lưu gần nhất: ${backupAgeDays === 0 ? 'hôm nay' : `${backupAgeDays} ngày trước`}`
+                }
+              >
+                {backupAgeDays === null
+                  ? '0ms Local'
+                  : backupAgeDays === 0
+                    ? 'Backup ✓'
+                    : `Backup ${backupAgeDays}d`}
+              </Link>
             </div>
           </aside>
 
@@ -538,18 +606,52 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </main>
         </div>
 
-        <CommandPaletteModal
-          open={cmdOpen}
-          onClose={() => setCmdOpen(false)}
-          onOpenAiSpotlight={(p) => openAiSpotlight(p)}
+        {/* Native-like Bottom Tab Bar for Mobile */}
+        <nav className="os-bottom-nav" aria-label="Điều hướng di động">
+          {MOBILE_BOTTOM_NAV.map((item) => {
+            const isActive =
+              item.id === 'hub'
+                ? location.pathname === '/home' || location.pathname === '/'
+                : location.pathname.startsWith(item.to);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`os-bottom-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => navigate(item.to)}
+              >
+                {item.id === 'apps' ? (
+                  <Layers size={18} />
+                ) : (
+                  <SuiteAppGlyph suite={item.id} size={18} />
+                )}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <FloatingFocusTimer
+          session={focusSession}
+          onClose={() => setFocusSession(null)}
         />
 
-        <AiSpotlightModal
-          open={aiOpen}
-          onClose={() => setAiOpen(false)}
-          initialPrompt={aiInitialPrompt}
-          onConsumeInitialPrompt={() => setAiInitialPrompt(undefined)}
-        />
+        {cmdOpen && (
+          <CommandPaletteModal
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
+            onOpenAiSpotlight={openAiSpotlight}
+          />
+        )}
+
+        {aiOpen && (
+          <AiSpotlightModal
+            open={aiOpen}
+            onClose={() => setAiOpen(false)}
+            initialPrompt={aiInitialPrompt}
+            onConsumeInitialPrompt={() => setAiInitialPrompt(undefined)}
+          />
+        )}
 
         <ToastStack />
       </div>

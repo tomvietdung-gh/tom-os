@@ -12,8 +12,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useTomStore, type AccountType, type WealthAccount } from '@tom-os/db';
-import { EmptyState, KpiStrip, Modal, PrivacyValue, useTomUI } from '@tom-os/ui';
+import { formatVnd, useTomStore, type AccountType, type WealthAccount } from '@tom-os/db';
+import { EmptyState, KpiStrip, Modal, PrivacyValue, TrendLineChart, useTomUI } from '@tom-os/ui';
 import {
   ACCOUNT_TYPE_META,
   ACCOUNT_TYPE_ORDER,
@@ -31,8 +31,9 @@ export const NetWorthView: React.FC = () => {
     addAccount,
     updateAccountBalance,
     deleteAccount,
+    restoreAccount,
   } = useTomStore();
-  const { pushToast } = useTomUI();
+  const { privacyMasked, pushToast } = useTomUI();
 
   // Filter & Inline Balance Edit
   const [accountFilter, setAccountFilter] = useState<AccountFilter>('all');
@@ -192,8 +193,20 @@ export const NetWorthView: React.FC = () => {
       title: 'Đã xóa tài khoản khỏi danh mục',
       description: acc.name,
       tone: 'info',
+      actionLabel: 'Hoàn tác',
+      onAction: () => restoreAccount(acc),
     });
   };
+
+  const trendPoints = useMemo(
+    () =>
+      (data.netWorthHistory ?? []).map((p) => ({
+        label: p.date.slice(5),
+        value: p.netWorthVnd,
+        formattedValue: privacyMasked ? '•••••• ₫' : formatVnd(p.netWorthVnd, true),
+      })),
+    [data.netWorthHistory, privacyMasked]
+  );
 
   return (
     <>
@@ -263,6 +276,23 @@ export const NetWorthView: React.FC = () => {
           },
         ]}
       />
+
+      {/* 1.5. Net Worth Growth Trend Chart */}
+      {data.accounts.length > 0 && (
+        <section className="os-card">
+          <div className="os-card-head">
+            <h2 className="os-card-title">
+              <Sparkles size={16} style={{ color: 'var(--primary)' }} /> Đường cong Tăng trưởng Tài sản ròng
+            </h2>
+            <span className="os-badge info tabular">{trendPoints.length} mốc ghi nhận</span>
+          </div>
+          <TrendLineChart
+            points={trendPoints}
+            colorVar="var(--primary)"
+            emptyText="Mỗi lần bạn thêm hoặc cập nhật số dư tài khoản vào các ngày khác nhau, biểu đồ tăng trưởng Tài sản ròng sẽ tự động vẽ tại đây."
+          />
+        </section>
+      )}
 
       {/* 2. Financial Freedom Milestone Spotlight Card */}
       <section className="os-card spotlight" aria-label="Cột mốc Tự do Tài chính">

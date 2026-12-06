@@ -10,7 +10,7 @@ export const AppRunnerPage: React.FC = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { data } = useTomStore();
-  const { theme, pushToast } = useTomUI();
+  const { theme, privacyMasked, pushToast } = useTomUI();
 
   const nativeManifest = findNativeManifestBySlug(slug);
   const customApp = data.customApps.find((a) => a.slug === slug);
@@ -63,6 +63,7 @@ export const AppRunnerPage: React.FC = () => {
         <BridgeAppViewport
           app={customApp}
           theme={theme}
+          privacyMasked={privacyMasked}
           onToast={(title, description) => pushToast({ title, description })}
         />
       </div>

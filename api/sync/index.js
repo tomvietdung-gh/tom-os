@@ -1,7 +1,14 @@
 // Vercel Serverless Cloud Sync Endpoint (/api/sync)
 // Connects to PostgreSQL (Neon / Supabase) when DATABASE_URL is configured.
+import { requireOwnerIfConfigured } from '../auth/_session.js';
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  const auth = await requireOwnerIfConfigured(req);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ error: auth.error });
+  }
+
   const dbUrl = process.env.DATABASE_URL;
 
   if (!dbUrl) {

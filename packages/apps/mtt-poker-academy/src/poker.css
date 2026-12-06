@@ -1,0 +1,543 @@
+/* Scoped styles for MTT Poker Academy — synced with Tom's OS 4 Emotional Themes */
+.pk-root {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pk-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--spotlight-grad);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.pk-hero-eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--primary-text);
+  margin-bottom: 6px;
+}
+
+.pk-hero h2 {
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+
+.pk-hero p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  max-width: 54ch;
+  font-size: 14px;
+}
+
+.pk-hero-art {
+  position: relative;
+  width: 150px;
+  height: 118px;
+  flex-shrink: 0;
+}
+
+.pk-hero-card {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 102px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  color: #18181b;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+}
+
+.pk-hero-card small {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pk-hero-card:first-child {
+  left: 12px;
+  top: 8px;
+  transform: rotate(-12deg);
+}
+
+.pk-hero-card:last-child {
+  left: 62px;
+  top: 14px;
+  transform: rotate(10deg);
+  color: #c5221f;
+}
+
+@media (max-width: 640px) {
+  .pk-hero {
+    grid-template-columns: 1fr;
+  }
+  .pk-hero-art {
+    display: none;
+  }
+}
+
+.pk-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 10px 0 14px;
+}
+
+.pk-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.25s ease;
+}
+
+.pk-lesson-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pk-lesson-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 62px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-size: 13.5px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pk-lesson-item:hover {
+  border-color: var(--primary-border);
+  background: var(--surface-hover);
+}
+
+.pk-lesson-item.active {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+.pk-day-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--primary-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-reading {
+  max-width: 74ch;
+  line-height: 1.72;
+  color: var(--text-2);
+  font-size: 14.5px;
+}
+
+.pk-reading h3 {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 20px 0 8px;
+}
+
+.pk-reading h4 {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 14px 0 6px;
+}
+
+.pk-reading p {
+  margin: 0 0 10px;
+}
+
+.pk-reading ul {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+
+.pk-reading li + li {
+  margin-top: 4px;
+}
+
+.pk-reading blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--primary);
+  background: var(--surface-2);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text);
+}
+
+.pk-reading hr {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+.pk-table-wrap {
+  overflow-x: auto;
+  margin: 10px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.pk-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pk-table-wrap th,
+.pk-table-wrap td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pk-table-wrap th {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.pk-question {
+  padding: 14px 0 6px;
+  border-top: 1px solid var(--border);
+}
+
+.pk-question:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.pk-question h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pk-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.pk-choice-btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.pk-choice-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.pk-choice-btn.chosen {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  font-weight: 600;
+}
+
+.pk-choice-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.pk-feedback {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.pk-feedback.ok {
+  border-color: var(--ok-fg);
+  background: var(--ok-bg);
+}
+
+.pk-feedback.bad {
+  border-color: var(--danger-fg);
+  background: var(--danger-bg);
+}
+
+.pk-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.pk-checklist-item input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+/* Poker Felt Table — intentionally rich casino emerald felt that pops cleanly in all 4 themes */
+.pk-table-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .pk-table-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-felt {
+  background: radial-gradient(ellipse at 50% 44%, #1f6454 0%, #13413b 78%);
+  border: 2px solid #2e7c69;
+  border-radius: 24px;
+  padding: 18px 14px;
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: center;
+  box-shadow: inset 0 0 0 5px rgba(10, 32, 30, 0.45), var(--shadow);
+  color: #f3f7f6;
+}
+
+.pk-seats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-seats.heads-up {
+  grid-template-columns: minmax(0, 210px);
+  justify-content: center;
+}
+
+.pk-seat {
+  padding: 8px 6px;
+  background: rgba(11, 33, 35, 0.82);
+  border: 1px solid rgba(127, 230, 190, 0.28);
+  border-radius: 12px;
+  color: #f3f7f6;
+}
+
+.pk-seat.hero {
+  align-self: center;
+  width: min(220px, 100%);
+}
+
+.pk-seat.turn {
+  border: 2px solid #7fe6be;
+  box-shadow: 0 0 14px rgba(127, 230, 190, 0.35);
+}
+
+.pk-seat.out {
+  opacity: 0.56;
+}
+
+.pk-seat-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.pk-seat-meta {
+  font-size: 11.5px;
+  color: #c2dfd8;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-felt-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pk-pot {
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.pk-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pk-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 62px;
+  border-radius: 7px;
+  border: 1px solid #d5d9df;
+  background: #ffffff;
+  color: #18181b;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1.05;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+  user-select: none;
+}
+
+.pk-card.sm {
+  width: 30px;
+  height: 42px;
+  font-size: 12.5px;
+}
+
+.pk-card.red {
+  color: #c5221f;
+}
+
+.pk-card.back {
+  border-color: #93c5fd;
+  background: repeating-linear-gradient(135deg, #27375f 0 4px, #344879 4px 8px);
+  color: #e2e8f0;
+}
+
+.pk-card.empty {
+  border: 1px dashed rgba(194, 223, 216, 0.65);
+  background: rgba(15, 53, 47, 0.6);
+  color: rgba(194, 223, 216, 0.75);
+  box-shadow: none;
+}
+
+.pk-run-log {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.pk-run-log li {
+  padding-bottom: 4px;
+}
+
+.pk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .pk-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pk-input,
+.pk-select,
+.pk-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.pk-textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+.pk-input:focus,
+.pk-select:focus,
+.pk-textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.pk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pk-spot-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.pk-result-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-light);
+  border: 1px solid var(--primary-border);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

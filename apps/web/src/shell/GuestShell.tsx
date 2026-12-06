@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { Lock, Palette, ShieldCheck } from 'lucide-react';
 import { useTomStore } from '@tom-os/db';
@@ -38,16 +38,19 @@ export const GuestShellPage: React.FC = () => {
   }
 
   const NativeRoot = nativeManifest?.RootComponent;
+  const guestShellValue = useMemo(
+    () => ({
+      isGuestMode: true,
+      guestAppSlug: appSlug,
+      openCommandPalette: () => {},
+      openAiSpotlight: () => {},
+      startFocusSession: () => {},
+    }),
+    [appSlug]
+  );
 
   return (
-    <TomShellContext.Provider
-      value={{
-        isGuestMode: true,
-        guestAppSlug: appSlug,
-        openCommandPalette: () => {},
-        openAiSpotlight: () => {},
-      }}
-    >
+    <TomShellContext.Provider value={guestShellValue}>
       <div className="os-guest-shell">
         <header className="os-topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

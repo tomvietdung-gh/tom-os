@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Check,
@@ -28,10 +28,53 @@ export const AiConversationFeed: React.FC<{
     resetAiConversation,
   } = useTomStore();
   const { pushToast } = useTomUI();
+  const location = useLocation();
   const [draft, setDraft] = useState('');
   const [thinking, setThinking] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const activeNote = useMemo(() => {
+    if (!location.pathname.startsWith('/brain')) return undefined;
+    const noteId = new URLSearchParams(location.search).get('note');
+    if (!noteId) return undefined;
+    return data.notes.find((n) => n.id === noteId);
+  }, [data.notes, location.pathname, location.search]);
+
+  const contextualPrompts = useMemo<string[]>(() => {
+    const p = location.pathname;
+    if (activeNote) {
+      return [
+        `Tóm tắt 3 ý cốt lõi từ ghi chú "${activeNote.title}"`,
+        `Thêm việc áp dụng ý tưởng từ "${activeNote.title}" hôm nay`,
+      ];
+    }
+    if (p.startsWith('/wealth/investments')) {
+      return [
+        'Phân tích bức tranh tài sản & danh mục đầu tư hiện tại',
+        'Đầu tư 10 triệu mua ETF định kỳ hôm nay',
+      ];
+    }
+    if (p.startsWith('/wealth')) {
+      return [
+        'Phân tích bức tranh tài sản & dòng tiền tháng này',
+        'Chi 150k ăn trưa cùng đối tác',
+      ];
+    }
+    if (p.startsWith('/compass')) {
+      return [
+        'Mục tiêu OKR Quý này tiến độ thế nào?',
+        'Xếp lịch 09:00-10:30 Deep Work cho việc quan trọng nhất',
+      ];
+    }
+    if (p.startsWith('/life')) {
+      return [
+        'Ai trong mạng lưới quan hệ tôi nên kết nối tuần này?',
+        'Hôm nay tôi nên ưu tiên 3 việc gì nhất?',
+      ];
+    }
+    return [];
+  }, [activeNote, location.pathname]);
 
   const submitPrompt = async (rawText: string) => {
     const clean = rawText.trim();
@@ -51,6 +94,9 @@ export const AiConversationFeed: React.FC<{
         data,
         signals,
         wealthMetrics,
+        activeRoute: location.pathname,
+        activeNoteTitle: activeNote?.title,
+        activeNoteSummary: activeNote?.summary,
       });
       appendAiMessage(reply);
     } finally {
@@ -226,8 +272,8 @@ export const AiConversationFeed: React.FC<{
         )}
       </div>
 
-      {/* Quick Follow-Up Chips */}
-      {lastAssistant?.followUps && lastAssistant.followUps.length > 0 && (
+      {/* Route-Aware + Follow-Up Quick Chips */}
+      {(contextualPrompts.length > 0 || (lastAssistant?.followUps && lastAssistant.followUps.length > 0)) && (
         <div
           style={{
             padding: '8px 18px',
@@ -237,7 +283,7 @@ export const AiConversationFeed: React.FC<{
             overflowX: 'auto',
           }}
         >
-          {lastAssistant.followUps.map((f) => (
+          {Array.from(new Set([...contextualPrompts, ...(lastAssistant?.followUps ?? [])])).map((f) => (
             <button
               key={f}
               type="button"

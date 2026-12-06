@@ -263,6 +263,7 @@ export const AppStudioPage: React.FC = () => {
         ]}
         activeTab={scopeTab}
         onTabChange={(id) => setScopeTab(id as typeof scopeTab)}
+        keepTabsOnDesktopSidebar
       />
 
       {/* Core Built-in Flagship Suites Strip */}

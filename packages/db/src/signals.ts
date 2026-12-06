@@ -16,9 +16,9 @@ export function evaluateTodaySignals(data: TomOSDataSnapshot): TodaySignalItem[]
   const today = todayIso(0);
   const signals: TodaySignalItem[] = [];
 
-  // 1. Morning Ignition Check-in Signal
+  // 1. Morning Ignition Check-in Signal (only after onboarding is completed)
   const todayCheckin = data.checkins.find((c) => c.date === today);
-  if (!todayCheckin || !todayCheckin.completedMorning) {
+  if (data.profile.onboardingCompleted && (!todayCheckin || !todayCheckin.completedMorning)) {
     signals.push({
       id: 'sig-morning-checkin',
       priorityGroup: 1,
@@ -117,6 +117,91 @@ export function evaluateTodaySignals(data: TomOSDataSnapshot): TodaySignalItem[]
       ctaLabel: 'Đánh dấu xong',
       quickAction: { kind: 'toggle_habit_today', habitId: uncompletedCoreHabit.id },
     });
+  }
+
+  // 6. Cross-App Signal: MTT Poker Academy Spaced Repetition Due Reviews
+  if (typeof window !== 'undefined') {
+    try {
+      const rawPoker = window.localStorage.getItem('mtt-poker-academy-v1');
+      if (rawPoker) {
+        const parsed = JSON.parse(rawPoker) as {
+          lessons?: Record<string, { done?: boolean; due?: number }>;
+        };
+        const now = Date.now();
+        let duePokerCount = 0;
+        for (const p of Object.values(parsed.lessons ?? {})) {
+          if (p?.done && typeof p.due === 'number' && p.due <= now) {
+            duePokerCount += 1;
+          }
+        }
+        if (duePokerCount > 0) {
+          signals.push({
+            id: 'sig-poker-due-review',
+            priorityGroup: 2,
+            severity: 68,
+            deadlineSort: 7,
+            sourceApp: 'MTT Poker',
+            sourceRoute: '/apps/run/mtt-poker-academy/review',
+            title: `Ôn tập cách quãng: ${duePokerCount} bài MTT Poker đến hạn`,
+            subtitle: 'Ôn nhanh 5 phút để giữ vững tư duy preflop, ICM & postflop.',
+            urgencyLabel: `${duePokerCount} bài`,
+            urgencyTone: 'info',
+            ctaLabel: 'Ôn ngay',
+          });
+        }
+      }
+    } catch {
+      // Ignore storage read issues
+    }
+  }
+
+  // 7. Weekly Review Signal (Sundays or >7 days since last review when user has real data)
+  const coreItemCount =
+    data.goals.length + data.tasks.length + data.accounts.length + data.habits.length + data.notes.length;
+  if (data.profile.onboardingCompleted && coreItemCount >= 2) {
+    const latestReview = data.weeklyReviews?.[0];
+    const daysSinceReview = latestReview ? daysBetween(latestReview.createdAt, today) : 99;
+    const isSunday = new Date().getDay() === 0;
+    if ((isSunday && daysSinceReview >= 1) || daysSinceReview >= 7) {
+      signals.push({
+        id: 'sig-weekly-review',
+        priorityGroup: 2,
+        severity: isSunday ? 76 : 60,
+        deadlineSort: 8,
+        sourceApp: 'Tom Hub',
+        sourceRoute: '/home',
+        title: 'Tổng kết Tuần (Weekly Review · 5 phút)',
+        subtitle: latestReview
+          ? `Lần gần nhất: ${latestReview.createdAt}. Nhìn lại thắng lợi, điểm nghẽn và chốt trọng tâm tuần mới.`
+          : 'Tự tổng hợp tiến độ OKR, Việc Đòn Bẩy & Thói quen 7 ngày qua để giữ đà tăng trưởng.',
+        urgencyLabel: isSunday ? 'Chủ nhật' : 'Định kỳ tuần',
+        urgencyTone: 'warn',
+        ctaLabel: 'Mở Weekly Review',
+        quickAction: { kind: 'weekly_review' },
+      });
+    }
+  }
+
+  // 8. Smart Backup Reminder (if user has meaningful data and hasn't backed up in >7 days)
+  if (coreItemCount >= 5) {
+    const daysSinceBackup = data.lastBackupAt ? daysBetween(data.lastBackupAt.slice(0, 10), today) : 99;
+    if (daysSinceBackup >= 7) {
+      signals.push({
+        id: 'sig-vault-backup',
+        priorityGroup: 3,
+        severity: 45,
+        deadlineSort: 14,
+        sourceApp: 'Life Vault',
+        sourceRoute: '/settings',
+        title: data.lastBackupAt
+          ? `Đã ${daysSinceBackup} ngày chưa xuất bản sao lưu Life Vault`
+          : 'Khuyến nghị xuất 1 bản sao lưu JSON Life Vault đầu tiên',
+        subtitle: 'Tải file .json (bao gồm cả tiến độ MTT Poker) cất vào máy hoặc Google Drive trong 1 giây.',
+        urgencyLabel: 'An toàn dữ liệu',
+        urgencyTone: 'info',
+        ctaLabel: 'Sao lưu ngay',
+      });
+    }
   }
 
   return signals.sort((a, b) => {

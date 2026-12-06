@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createInitialSeedSnapshot, formatVnd, todayIso } from './seed';
 import { evaluateTodaySignals } from './signals';
+import { restoreIntegratedAppStorage } from './vaultExport';
 import type {
   AiActionPayload,
   AiChatMessage,
@@ -17,54 +18,134 @@ import type {
   KnowledgeNote,
   LeverageTask,
   MemoryMoment,
+  NetWorthSnapshotPoint,
   OwnerProfile,
   TodaySignalItem,
   TomOSDataSnapshot,
   VentureProject,
   WealthAccount,
+  WeeklyReviewEntry,
 } from './types';
 
-const STORAGE_KEY = 'tom-os-vault-v1';
+const STORAGE_KEY = 'tom-os-vault-v2';
+const LEGACY_STORAGE_KEY = 'tom-os-vault-v1';
 const IDB_NAME = 'tom-os-indexeddb';
 const IDB_STORE = 'snapshots';
 
-async function saveToIndexedDb(snapshot: TomOSDataSnapshot): Promise<void> {
-  if (typeof window === 'undefined' || !('indexedDB' in window)) return;
-  try {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+let idbPromise: Promise<IDBDatabase> | null = null;
+
+function openIndexedDb(): Promise<IDBDatabase> {
+  if (!idbPromise) {
+    idbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       const req = window.indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(IDB_STORE)) {
           req.result.createObjectStore(IDB_STORE);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          idbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        idbPromise = null;
+        reject(req.error);
+      };
     });
+  }
+  return idbPromise;
+}
+
+async function saveToIndexedDb(snapshot: TomOSDataSnapshot): Promise<void> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return;
+  try {
+    const db = await openIndexedDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       tx.objectStore(IDB_STORE).put(snapshot, 'primary');
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
-    db.close();
   } catch {
-    // Fallback localStorage is already synchronous
+    idbPromise = null;
   }
 }
 
-function loadInitialSnapshot(): TomOSDataSnapshot {
-  if (typeof window === 'undefined') return createInitialSeedSnapshot();
+async function loadFromIndexedDb(): Promise<TomOSDataSnapshot | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return null;
   try {
+    const db = await openIndexedDb();
+    return await new Promise<TomOSDataSnapshot | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get('primary');
+      req.onsuccess = () => resolve((req.result as TomOSDataSnapshot | undefined) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+function upsertNetWorthHistory(
+  existing: NetWorthSnapshotPoint[] | undefined,
+  accounts: WealthAccount[]
+): NetWorthSnapshotPoint[] {
+  const today = todayIso(0);
+  const netWorthVnd = accounts.reduce((s, a) => s + a.balanceVnd, 0);
+  const liquidAssetsVnd = accounts.filter((a) => a.liquid).reduce((s, a) => s + a.balanceVnd, 0);
+  const list = [...(existing ?? [])];
+  const idx = list.findIndex((p) => p.date === today);
+  const point: NetWorthSnapshotPoint = { date: today, netWorthVnd, liquidAssetsVnd };
+  if (idx >= 0) {
+    list[idx] = point;
+  } else {
+    list.push(point);
+  }
+  return list.sort((a, b) => a.date.localeCompare(b.date)).slice(-24);
+}
+
+function normalizeLoadedSnapshot(parsed: TomOSDataSnapshot): TomOSDataSnapshot {
+  const seed = createInitialSeedSnapshot();
+  const existingSlugs = new Set((parsed.customApps ?? []).map((a) => a.slug));
+  const autoMergeSlugs = new Set(['famagent', 'mtt-poker-academy']);
+  const missingBuiltInApps = seed.customApps.filter(
+    (a) => autoMergeSlugs.has(a.slug) && !existingSlugs.has(a.slug)
+  );
+  const base: TomOSDataSnapshot = {
+    ...parsed,
+    netWorthHistory: parsed.netWorthHistory ?? [],
+    weeklyReviews: parsed.weeklyReviews ?? [],
+  };
+  if (missingBuiltInApps.length > 0) {
+    return {
+      ...base,
+      customApps: [...missingBuiltInApps, ...(parsed.customApps ?? [])],
+    };
+  }
+  return base;
+}
+
+function loadInitialSnapshot(): { snapshot: TomOSDataSnapshot; fromLocalStorage: boolean } {
+  if (typeof window === 'undefined') {
+    return { snapshot: createInitialSeedSnapshot(), fromLocalStorage: false };
+  }
+  try {
+    // Clear legacy v1 mock-seed vault so Tom starts clean on v2
+    if (window.localStorage.getItem(LEGACY_STORAGE_KEY)) {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialSeedSnapshot();
+    if (!raw) return { snapshot: createInitialSeedSnapshot(), fromLocalStorage: false };
     const parsed = JSON.parse(raw) as TomOSDataSnapshot;
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.goals)) {
-      return createInitialSeedSnapshot();
+      return { snapshot: createInitialSeedSnapshot(), fromLocalStorage: false };
     }
-    return parsed;
+    return { snapshot: normalizeLoadedSnapshot(parsed), fromLocalStorage: true };
   } catch {
-    return createInitialSeedSnapshot();
+    return { snapshot: createInitialSeedSnapshot(), fromLocalStorage: false };
   }
 }
 
@@ -139,6 +220,8 @@ export interface TomStoreContextValue {
   toggleTaskDone: (id: string) => void;
   toggleTaskPinToday: (id: string) => void;
   deleteTask: (id: string) => void;
+  restoreTask: (task: LeverageTask) => void;
+  rescheduleTodayTasksToTomorrow: () => number;
 
   addCalendarBlock: (block: Omit<CalendarBlock, 'id'>) => void;
   deleteCalendarBlock: (id: string) => void;
@@ -150,9 +233,11 @@ export interface TomStoreContextValue {
   addAccount: (acc: Omit<WealthAccount, 'id' | 'updatedAt'>) => void;
   updateAccountBalance: (id: string, balanceVnd: number) => void;
   deleteAccount: (id: string) => void;
+  restoreAccount: (acc: WealthAccount) => void;
 
   addTransaction: (tx: Omit<CashflowTx, 'id'>) => void;
   deleteTransaction: (id: string) => void;
+  restoreTransaction: (tx: CashflowTx) => void;
 
   addInvestment: (inv: Omit<InvestmentPosition, 'id'>) => void;
   updateInvestment: (id: string, patch: Partial<InvestmentPosition>) => void;
@@ -166,6 +251,7 @@ export interface TomStoreContextValue {
   addHabit: (habit: Omit<HabitRitual, 'id' | 'completedDates'>) => void;
   toggleHabitDate: (habitId: string, date?: string) => void;
   deleteHabit: (id: string) => void;
+  restoreHabit: (habit: HabitRitual) => void;
 
   addMemory: (mem: Omit<MemoryMoment, 'id'>) => void;
   deleteMemory: (id: string) => void;
@@ -183,6 +269,11 @@ export interface TomStoreContextValue {
   updateNote: (id: string, patch: Partial<KnowledgeNote>) => void;
   togglePinNote: (id: string) => void;
   deleteNote: (id: string) => void;
+  restoreNote: (note: KnowledgeNote) => void;
+
+  // Weekly Review & Backup Metadata
+  addWeeklyReview: (review: Omit<WeeklyReviewEntry, 'id' | 'createdAt'>) => void;
+  recordBackupTimestamp: () => void;
 
   // Custom / Native / Bridge Apps Platform
   registerPlatformApp: (app: Omit<InstalledPlatformApp, 'id' | 'createdAt' | 'launchesCount'>) => InstalledPlatformApp;
@@ -201,26 +292,101 @@ export interface TomStoreContextValue {
   // Vault Import / Reset / Cloud Sync
   importVaultSnapshot: (snapshot: TomOSDataSnapshot) => void;
   resetToDemoSeed: () => void;
+  resetToCleanVault: () => void;
   triggerCloudSync: () => Promise<boolean>;
 }
 
 const TomStoreContext = createContext<TomStoreContextValue | null>(null);
 
 export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<TomOSDataSnapshot>(loadInitialSnapshot);
+  const initialLoadRef = useRef<{ snapshot: TomOSDataSnapshot; fromLocalStorage: boolean } | null>(null);
+  if (!initialLoadRef.current) {
+    initialLoadRef.current = loadInitialSnapshot();
+  }
+
+  const [data, setData] = useState<TomOSDataSnapshot>(initialLoadRef.current.snapshot);
   const [syncStatus, setSyncStatus] = useState<'local_ready' | 'syncing' | 'cloud_synced'>('local_ready');
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const hasMutatedRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const persistTimerRef = useRef<number | null>(null);
+
+  // Fallback recovery from IndexedDB if localStorage was cleared or unavailable
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Ignore quota errors
+    if (initialLoadRef.current?.fromLocalStorage) return;
+    let cancelled = false;
+    void loadFromIndexedDb().then((idbSnap) => {
+      if (cancelled || hasMutatedRef.current) return;
+      if (idbSnap && typeof idbSnap === 'object' && Array.isArray(idbSnap.goals)) {
+        setData(normalizeLoadedSnapshot(idbSnap));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Debounced persistence + synchronous flush when leaving/hiding the tab
+  useEffect(() => {
+    if (!hasMutatedRef.current) return;
+    dirtyRef.current = true;
+
+    const flushPersist = () => {
+      if (!dirtyRef.current) return;
+      dirtyRef.current = false;
+      const latest = dataRef.current;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(latest));
+      } catch {
+        // Ignore quota errors; IndexedDB backup handles larger snapshots
+      }
+      void saveToIndexedDb(latest);
+    };
+
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
     }
-    void saveToIndexedDb(data);
+    persistTimerRef.current = window.setTimeout(() => {
+      persistTimerRef.current = null;
+      flushPersist();
+    }, 300);
+
+    return () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+    };
   }, [data]);
 
+  useEffect(() => {
+    const flushNow = () => {
+      if (!dirtyRef.current) return;
+      dirtyRef.current = false;
+      const latest = dataRef.current;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(latest));
+      } catch {
+        // Ignore quota errors
+      }
+      void saveToIndexedDb(latest);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   const mutate = useCallback((updater: (prev: TomOSDataSnapshot) => TomOSDataSnapshot) => {
+    hasMutatedRef.current = true;
     setData((prev) => ({
       ...updater(prev),
       updatedAt: new Date().toISOString(),
@@ -357,6 +523,33 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [mutate]
   );
 
+  const restoreTask = useCallback(
+    (task: LeverageTask) => {
+      mutate((prev) =>
+        prev.tasks.some((t) => t.id === task.id) ? prev : { ...prev, tasks: [task, ...prev.tasks] }
+      );
+    },
+    [mutate]
+  );
+
+  const rescheduleTodayTasksToTomorrow = useCallback((): number => {
+    const today = todayIso(0);
+    const tomorrow = todayIso(1);
+    const affected = dataRef.current.tasks.filter(
+      (t) => t.status !== 'done' && (t.dueDate <= today || t.pinnedToday)
+    ).length;
+    if (affected === 0) return 0;
+    mutate((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) =>
+        t.status !== 'done' && (t.dueDate <= today || t.pinnedToday)
+          ? { ...t, dueDate: tomorrow, pinnedToday: false }
+          : t
+      ),
+    }));
+    return affected;
+  }, [mutate]);
+
   const addCalendarBlock = useCallback(
     (block: Omit<CalendarBlock, 'id'>) => {
       mutate((prev) => ({
@@ -401,29 +594,59 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addAccount = useCallback(
     (acc: Omit<WealthAccount, 'id' | 'updatedAt'>) => {
-      mutate((prev) => ({
-        ...prev,
-        accounts: [...prev.accounts, { ...acc, id: uid('acc'), updatedAt: todayIso(0) }],
-      }));
+      mutate((prev) => {
+        const nextAccounts = [...prev.accounts, { ...acc, id: uid('acc'), updatedAt: todayIso(0) }];
+        return {
+          ...prev,
+          accounts: nextAccounts,
+          netWorthHistory: upsertNetWorthHistory(prev.netWorthHistory, nextAccounts),
+        };
+      });
     },
     [mutate]
   );
 
   const updateAccountBalance = useCallback(
     (id: string, balanceVnd: number) => {
-      mutate((prev) => ({
-        ...prev,
-        accounts: prev.accounts.map((a) =>
+      mutate((prev) => {
+        const nextAccounts = prev.accounts.map((a) =>
           a.id === id ? { ...a, balanceVnd, updatedAt: todayIso(0) } : a
-        ),
-      }));
+        );
+        return {
+          ...prev,
+          accounts: nextAccounts,
+          netWorthHistory: upsertNetWorthHistory(prev.netWorthHistory, nextAccounts),
+        };
+      });
     },
     [mutate]
   );
 
   const deleteAccount = useCallback(
     (id: string) => {
-      mutate((prev) => ({ ...prev, accounts: prev.accounts.filter((a) => a.id !== id) }));
+      mutate((prev) => {
+        const nextAccounts = prev.accounts.filter((a) => a.id !== id);
+        return {
+          ...prev,
+          accounts: nextAccounts,
+          netWorthHistory: upsertNetWorthHistory(prev.netWorthHistory, nextAccounts),
+        };
+      });
+    },
+    [mutate]
+  );
+
+  const restoreAccount = useCallback(
+    (acc: WealthAccount) => {
+      mutate((prev) => {
+        if (prev.accounts.some((a) => a.id === acc.id)) return prev;
+        const nextAccounts = [...prev.accounts, acc];
+        return {
+          ...prev,
+          accounts: nextAccounts,
+          netWorthHistory: upsertNetWorthHistory(prev.netWorthHistory, nextAccounts),
+        };
+      });
     },
     [mutate]
   );
@@ -444,6 +667,17 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...prev,
         transactions: prev.transactions.filter((t) => t.id !== id),
       }));
+    },
+    [mutate]
+  );
+
+  const restoreTransaction = useCallback(
+    (tx: CashflowTx) => {
+      mutate((prev) =>
+        prev.transactions.some((t) => t.id === tx.id)
+          ? prev
+          : { ...prev, transactions: [tx, ...prev.transactions] }
+      );
     },
     [mutate]
   );
@@ -540,6 +774,15 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const deleteHabit = useCallback(
     (id: string) => {
       mutate((prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== id) }));
+    },
+    [mutate]
+  );
+
+  const restoreHabit = useCallback(
+    (habit: HabitRitual) => {
+      mutate((prev) =>
+        prev.habits.some((h) => h.id === habit.id) ? prev : { ...prev, habits: [...prev.habits, habit] }
+      );
     },
     [mutate]
   );
@@ -673,6 +916,35 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [mutate]
   );
 
+  const restoreNote = useCallback(
+    (note: KnowledgeNote) => {
+      mutate((prev) =>
+        prev.notes.some((n) => n.id === note.id) ? prev : { ...prev, notes: [note, ...prev.notes] }
+      );
+    },
+    [mutate]
+  );
+
+  const addWeeklyReview = useCallback(
+    (review: Omit<WeeklyReviewEntry, 'id' | 'createdAt'>) => {
+      mutate((prev) => ({
+        ...prev,
+        weeklyReviews: [
+          { ...review, id: uid('wrev'), createdAt: todayIso(0) },
+          ...(prev.weeklyReviews ?? []),
+        ],
+      }));
+    },
+    [mutate]
+  );
+
+  const recordBackupTimestamp = useCallback(() => {
+    mutate((prev) => ({
+      ...prev,
+      lastBackupAt: new Date().toISOString(),
+    }));
+  }, [mutate]);
+
   const registerPlatformApp = useCallback(
     (app: Omit<InstalledPlatformApp, 'id' | 'createdAt' | 'launchesCount'>): InstalledPlatformApp => {
       const created: InstalledPlatformApp = {
@@ -803,7 +1075,7 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           return `Đã lưu ghi chú "${payload.title}" vào Tom Brain`;
         }
         case 'touch_contact': {
-          const found = data.contacts.find((c) =>
+          const found = dataRef.current.contacts.find((c) =>
             c.name.toLowerCase().includes(payload.contactName.toLowerCase())
           );
           if (found) {
@@ -814,12 +1086,12 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       }
     },
-    [addCalendarBlock, addNote, addTask, addTransaction, data.contacts, touchContactToday]
+    [addCalendarBlock, addNote, addTask, addTransaction, touchContactToday]
   );
 
   const applyAiProposal = useCallback(
     (messageId: string, proposalId: string): string => {
-      const msg = data.aiMessages.find((m) => m.id === messageId);
+      const msg = dataRef.current.aiMessages.find((m) => m.id === messageId);
       const prop = msg?.proposals?.find((p) => p.id === proposalId);
       if (!prop || prop.status !== 'pending') return 'Hành động đã được xử lý.';
       const feedback = applyPayload(prop.payload);
@@ -838,7 +1110,7 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }));
       return feedback;
     },
-    [applyPayload, data.aiMessages, mutate]
+    [applyPayload, mutate]
   );
 
   const dismissAiProposal = useCallback(
@@ -866,12 +1138,17 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [mutate]);
 
   const importVaultSnapshot = useCallback((snapshot: TomOSDataSnapshot) => {
-    setData(snapshot);
+    hasMutatedRef.current = true;
+    restoreIntegratedAppStorage(snapshot);
+    setData(normalizeLoadedSnapshot(snapshot));
   }, []);
 
-  const resetToDemoSeed = useCallback(() => {
+  const resetToCleanVault = useCallback(() => {
+    hasMutatedRef.current = true;
     setData(createInitialSeedSnapshot());
   }, []);
+
+  const resetToDemoSeed = resetToCleanVault;
 
   const triggerCloudSync = useCallback(async (): Promise<boolean> => {
     setSyncStatus('syncing');
@@ -879,7 +1156,7 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const res = await fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ snapshot: data }),
+        body: JSON.stringify({ snapshot: dataRef.current }),
       });
       if (res.ok) {
         setSyncStatus('cloud_synced');
@@ -892,32 +1169,46 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setSyncStatus('local_ready');
       return false;
     }
-  }, [data]);
+  }, []);
 
-  const signals = useMemo(() => evaluateTodaySignals(data), [data]);
+  const signals = useMemo(
+    () => evaluateTodaySignals(dataRef.current),
+    [
+      data.profile.onboardingCompleted,
+      data.checkins,
+      data.tasks,
+      data.goals,
+      data.contacts,
+      data.habits,
+      data.notes.length,
+      data.accounts.length,
+      data.weeklyReviews,
+      data.lastBackupAt,
+    ]
+  );
 
   const wealthMetrics = useMemo<ComputedWealthMetrics>(() => {
     const netWorthVnd = data.accounts.reduce((s, a) => s + a.balanceVnd, 0);
     const liquidAssetsVnd = data.accounts.filter((a) => a.liquid).reduce((s, a) => s + a.balanceVnd, 0);
-    const freedomProgressPct = Math.min(
-      100,
-      Math.round((netWorthVnd / Math.max(1, data.profile.freedomTargetVnd)) * 1000) / 10
-    );
-    const runwayMonths = Math.round((liquidAssetsVnd / Math.max(1, data.profile.monthlySafeBurnVnd)) * 10) / 10;
+    const freedomProgressPct =
+      data.profile.freedomTargetVnd > 0
+        ? Math.min(100, Math.round((netWorthVnd / data.profile.freedomTargetVnd) * 1000) / 10)
+        : 0;
+    const runwayMonths =
+      data.profile.monthlySafeBurnVnd > 0
+        ? Math.round((liquidAssetsVnd / data.profile.monthlySafeBurnVnd) * 10) / 10
+        : 0;
 
     const currentMonthPrefix = todayIso(0).slice(0, 7);
-    const recentTxs = data.transactions.filter(
-      (t) => t.date.startsWith(currentMonthPrefix) || data.transactions.length <= 12
-    );
-    const monthIncomeVnd = recentTxs
-      .filter((t) => t.type === 'income')
-      .reduce((s, t) => s + t.amountVnd, 0);
-    const monthExpenseVnd = recentTxs
-      .filter((t) => t.type === 'expense')
-      .reduce((s, t) => s + t.amountVnd, 0);
-    const monthInvestedVnd = recentTxs
-      .filter((t) => t.type === 'invest')
-      .reduce((s, t) => s + t.amountVnd, 0);
+    const recentTxs = data.transactions.filter((t) => t.date.startsWith(currentMonthPrefix));
+    let monthIncomeVnd = 0;
+    let monthExpenseVnd = 0;
+    let monthInvestedVnd = 0;
+    for (const tx of recentTxs) {
+      if (tx.type === 'income') monthIncomeVnd += tx.amountVnd;
+      else if (tx.type === 'expense') monthExpenseVnd += tx.amountVnd;
+      else if (tx.type === 'invest') monthInvestedVnd += tx.amountVnd;
+    }
     const savingsRatePct =
       monthIncomeVnd > 0
         ? Math.max(0, Math.round(((monthIncomeVnd - monthExpenseVnd) / monthIncomeVnd) * 100))
@@ -940,67 +1231,148 @@ export const TomStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, [data.accounts, data.profile.freedomTargetVnd, data.profile.monthlySafeBurnVnd, data.transactions, data.ventures]);
 
-  const value: TomStoreContextValue = {
-    data,
-    signals,
-    wealthMetrics,
-    syncStatus,
-    lastSyncedAt,
-    updateProfile,
-    upsertTodayCheckin,
-    addGoal,
-    updateGoal,
-    updateKeyResult,
-    deleteGoal,
-    addTask,
-    updateTask,
-    toggleTaskDone,
-    toggleTaskPinToday,
-    deleteTask,
-    addCalendarBlock,
-    deleteCalendarBlock,
-    addDecision,
-    updateDecision,
-    addAccount,
-    updateAccountBalance,
-    deleteAccount,
-    addTransaction,
-    deleteTransaction,
-    addInvestment,
-    updateInvestment,
-    deleteInvestment,
-    addVenture,
-    updateVenture,
-    deleteVenture,
-    addHabit,
-    toggleHabitDate,
-    deleteHabit,
-    addMemory,
-    deleteMemory,
-    addBucketItem,
-    toggleBucketItem,
-    addContact,
-    updateContact,
-    touchContactToday,
-    deleteContact,
-    addNote,
-    updateNote,
-    togglePinNote,
-    deleteNote,
-    registerPlatformApp,
-    updatePlatformApp,
-    deletePlatformApp,
-    toggleStarApp,
-    toggleTopbarPinApp,
-    recordAppLaunch,
-    appendAiMessage,
-    applyAiProposal,
-    dismissAiProposal,
-    resetAiConversation,
-    importVaultSnapshot,
-    resetToDemoSeed,
-    triggerCloudSync,
-  };
+  const value = useMemo<TomStoreContextValue>(
+    () => ({
+      data,
+      signals,
+      wealthMetrics,
+      syncStatus,
+      lastSyncedAt,
+      updateProfile,
+      upsertTodayCheckin,
+      addGoal,
+      updateGoal,
+      updateKeyResult,
+      deleteGoal,
+      addTask,
+      updateTask,
+      toggleTaskDone,
+      toggleTaskPinToday,
+      deleteTask,
+      restoreTask,
+      rescheduleTodayTasksToTomorrow,
+      addCalendarBlock,
+      deleteCalendarBlock,
+      addDecision,
+      updateDecision,
+      addAccount,
+      updateAccountBalance,
+      deleteAccount,
+      restoreAccount,
+      addTransaction,
+      deleteTransaction,
+      restoreTransaction,
+      addInvestment,
+      updateInvestment,
+      deleteInvestment,
+      addVenture,
+      updateVenture,
+      deleteVenture,
+      addHabit,
+      toggleHabitDate,
+      deleteHabit,
+      restoreHabit,
+      addMemory,
+      deleteMemory,
+      addBucketItem,
+      toggleBucketItem,
+      addContact,
+      updateContact,
+      touchContactToday,
+      deleteContact,
+      addNote,
+      updateNote,
+      togglePinNote,
+      deleteNote,
+      restoreNote,
+      addWeeklyReview,
+      recordBackupTimestamp,
+      registerPlatformApp,
+      updatePlatformApp,
+      deletePlatformApp,
+      toggleStarApp,
+      toggleTopbarPinApp,
+      recordAppLaunch,
+      appendAiMessage,
+      applyAiProposal,
+      dismissAiProposal,
+      resetAiConversation,
+      importVaultSnapshot,
+      resetToDemoSeed,
+      resetToCleanVault,
+      triggerCloudSync,
+    }),
+    [
+      data,
+      signals,
+      wealthMetrics,
+      syncStatus,
+      lastSyncedAt,
+      updateProfile,
+      upsertTodayCheckin,
+      addGoal,
+      updateGoal,
+      updateKeyResult,
+      deleteGoal,
+      addTask,
+      updateTask,
+      toggleTaskDone,
+      toggleTaskPinToday,
+      deleteTask,
+      restoreTask,
+      rescheduleTodayTasksToTomorrow,
+      addCalendarBlock,
+      deleteCalendarBlock,
+      addDecision,
+      updateDecision,
+      addAccount,
+      updateAccountBalance,
+      deleteAccount,
+      restoreAccount,
+      addTransaction,
+      deleteTransaction,
+      restoreTransaction,
+      addInvestment,
+      updateInvestment,
+      deleteInvestment,
+      addVenture,
+      updateVenture,
+      deleteVenture,
+      addHabit,
+      toggleHabitDate,
+      deleteHabit,
+      restoreHabit,
+      addMemory,
+      deleteMemory,
+      addBucketItem,
+      toggleBucketItem,
+      addContact,
+      updateContact,
+      touchContactToday,
+      deleteContact,
+      addNote,
+      updateNote,
+      togglePinNote,
+      deleteNote,
+      restoreNote,
+      addWeeklyReview,
+      recordBackupTimestamp,
+      registerPlatformApp,
+      updatePlatformApp,
+      deletePlatformApp,
+      toggleStarApp,
+      toggleTopbarPinApp,
+      recordAppLaunch,
+      appendAiMessage,
+      applyAiProposal,
+      dismissAiProposal,
+      resetAiConversation,
+      importVaultSnapshot,
+      resetToDemoSeed,
+      resetToCleanVault,
+      triggerCloudSync,
+    ]
+  );
 
   return <TomStoreContext.Provider value={value}>{children}</TomStoreContext.Provider>;
 };

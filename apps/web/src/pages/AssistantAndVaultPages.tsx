@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   CloudUpload,
   Download,
@@ -98,13 +99,15 @@ export const AssistantPage: React.FC = () => {
 };
 
 export const VaultSettingsPage: React.FC = () => {
+  const navigate = useNavigate();
   const {
     data,
     syncStatus,
     lastSyncedAt,
     triggerCloudSync,
     importVaultSnapshot,
-    resetToDemoSeed,
+    recordBackupTimestamp,
+    resetToCleanVault,
   } = useTomStore();
   const { theme, setTheme, privacyMasked, togglePrivacyMask, pushToast } = useTomUI();
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -122,7 +125,9 @@ export const VaultSettingsPage: React.FC = () => {
         importVaultSnapshot(parsed);
         pushToast({
           title: 'Khôi phục Life Vault thành công!',
-          description: 'Toàn bộ dữ liệu cuộc sống của bạn đã được nạp lại.',
+          description: parsed.appStorage
+            ? 'Đã nạp lại toàn bộ dữ liệu OS + tiến độ MTT Poker Academy.'
+            : 'Toàn bộ dữ liệu cuộc sống của bạn đã được nạp lại.',
         });
       } catch {
         pushToast({
@@ -252,10 +257,14 @@ export const VaultSettingsPage: React.FC = () => {
           <h2 className="os-card-title">
             <Download size={17} style={{ color: 'var(--primary)' }} /> Sao lưu &amp; Khôi phục Dữ liệu Vĩnh viễn (10+ Năm)
           </h2>
-          <span className="os-badge ok">Zero Vendor Lock-in</span>
+          <span className="os-badge ok">
+            {data.lastBackupAt
+              ? `Sao lưu gần nhất: ${new Date(data.lastBackupAt).toLocaleDateString('vi-VN')}`
+              : 'Zero Vendor Lock-in'}
+          </span>
         </div>
         <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--muted)' }}>
-          Xuất toàn bộ Mục tiêu, Tài sản, Giao dịch, Kỷ niệm, CRM và Kho tri thức ra tệp chuẩn để cất giữ riêng trên máy hoặc Google Drive cá nhân của bạn.
+          Xuất toàn bộ Mục tiêu, Tài sản, Giao dịch, Kỷ niệm, CRM, Kho tri thức và cả tiến độ học <strong>MTT Poker Academy</strong> ra tệp chuẩn để cất giữ riêng trên máy hoặc Google Drive cá nhân.
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -264,7 +273,11 @@ export const VaultSettingsPage: React.FC = () => {
             className="btn btn-primary"
             onClick={() => {
               downloadVaultBackup(data, 'json');
-              pushToast({ title: 'Đã tải xuống gói JSON Life Vault đầy đủ' });
+              recordBackupTimestamp();
+              pushToast({
+                title: 'Đã tải xuống gói JSON Life Vault đầy đủ',
+                description: 'Bao gồm toàn bộ dữ liệu OS và tiến độ MTT Poker Academy.',
+              });
             }}
           >
             <FileJson size={15} /> Xuất Full Backup (.json)
@@ -275,6 +288,7 @@ export const VaultSettingsPage: React.FC = () => {
             className="btn"
             onClick={() => {
               downloadVaultBackup(data, 'markdown');
+              recordBackupTimestamp();
               pushToast({ title: 'Đã tải xuống Báo cáo Cuộc đời (.md)' });
             }}
           >
@@ -298,14 +312,24 @@ export const VaultSettingsPage: React.FC = () => {
 
           <button
             type="button"
+            className="btn btn-soft"
+            onClick={() => navigate('/onboarding')}
+          >
+            <Sparkles size={14} /> Chạy lại Thiết lập nhanh (Onboarding)
+          </button>
+
+          <button
+            type="button"
             className="btn btn-ghost"
             style={{ marginLeft: 'auto', color: 'var(--danger-fg)' }}
             onClick={() => {
-              resetToDemoSeed();
-              pushToast({ title: 'Đã khôi phục dữ liệu mẫu gốc của Tom’s OS' });
+              if (!window.confirm('Xóa trắng toàn bộ dữ liệu hiện tại để thiết lập lại từ đầu?')) return;
+              resetToCleanVault();
+              pushToast({ title: 'Đã dọn sạch toàn bộ dữ liệu!' });
+              navigate('/onboarding');
             }}
           >
-            <RotateCcw size={14} /> Đặt lại dữ liệu khởi tạo mẫu
+            <RotateCcw size={14} /> Xóa trắng &amp; thiết lập lại từ đầu
           </button>
         </div>
       </section>

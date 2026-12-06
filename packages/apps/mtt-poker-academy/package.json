@@ -1,0 +1,8 @@
+{
+  "name": "@tom-os/app-mtt-poker-academy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/manifest.tsx",
+  "types": "./src/manifest.tsx"
+}

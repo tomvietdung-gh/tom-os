@@ -60,11 +60,50 @@ export function generateMarkdownVaultReport(data: TomOSDataSnapshot): string {
   return lines.join('\n');
 }
 
+const INTEGRATED_APP_STORAGE_KEYS = ['mtt-poker-academy-v1'] as const;
+
+export function collectIntegratedAppStorage(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const out: Record<string, string> = {};
+  for (const key of INTEGRATED_APP_STORAGE_KEYS) {
+    try {
+      const val = window.localStorage.getItem(key);
+      if (val) out[key] = val;
+    } catch {
+      // Ignore storage access issues
+    }
+  }
+  return out;
+}
+
+export function restoreIntegratedAppStorage(snapshot: TomOSDataSnapshot): number {
+  if (typeof window === 'undefined' || !snapshot.appStorage) return 0;
+  let restored = 0;
+  for (const [key, val] of Object.entries(snapshot.appStorage)) {
+    if (typeof val !== 'string') continue;
+    try {
+      window.localStorage.setItem(key, val);
+      restored += 1;
+    } catch {
+      // Ignore storage access issues
+    }
+  }
+  return restored;
+}
+
 export function downloadVaultBackup(data: TomOSDataSnapshot, format: 'json' | 'markdown') {
   const dateTag = new Date().toISOString().slice(0, 10);
+  const enrichedSnapshot: TomOSDataSnapshot =
+    format === 'json'
+      ? {
+          ...data,
+          lastBackupAt: new Date().toISOString(),
+          appStorage: collectIntegratedAppStorage(),
+        }
+      : data;
   const content =
     format === 'json'
-      ? JSON.stringify(data, null, 2)
+      ? JSON.stringify(enrichedSnapshot, null, 2)
       : generateMarkdownVaultReport(data);
   const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
   const ext = format === 'json' ? 'json' : 'md';

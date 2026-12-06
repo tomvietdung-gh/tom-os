@@ -35,6 +35,7 @@ export interface OwnerProfile {
   freedomTargetVnd: number;
   monthlySafeBurnVnd: number;
   principles: string[];
+  onboardingCompleted?: boolean;
 }
 
 export interface DailyCheckin {
@@ -61,7 +62,7 @@ export type LifePillar = 'career' | 'wealth' | 'vitality' | 'platform';
 
 export interface GoalObjective {
   id: string;
-  period: 'Q4/2026' | 'Q1/2027' | 'Tầm nhìn 3 năm';
+  period: string;
   pillar: LifePillar;
   title: string;
   whyItMatters: string;
@@ -261,7 +262,26 @@ export interface TodaySignalItem {
     | { kind: 'complete_task'; taskId: string }
     | { kind: 'toggle_habit_today'; habitId: string }
     | { kind: 'touch_contact_today'; contactId: string }
-    | { kind: 'morning_checkin' };
+    | { kind: 'morning_checkin' }
+    | { kind: 'weekly_review' };
+}
+
+export interface NetWorthSnapshotPoint {
+  date: string; // YYYY-MM-DD
+  netWorthVnd: number;
+  liquidAssetsVnd: number;
+}
+
+export interface WeeklyReviewEntry {
+  id: string;
+  weekKey: string; // e.g. "2026-W49"
+  createdAt: string; // YYYY-MM-DD
+  tasksDoneCount: number;
+  habitAvgPct: number;
+  avgGoalPct: number;
+  topWins: string;
+  bottleneck: string;
+  nextWeekFocus: string;
 }
 
 export type AiActionPayload =
@@ -343,4 +363,9 @@ export interface TomOSDataSnapshot {
   notes: KnowledgeNote[];
   customApps: InstalledPlatformApp[];
   aiMessages: AiChatMessage[];
+  netWorthHistory?: NetWorthSnapshotPoint[];
+  weeklyReviews?: WeeklyReviewEntry[];
+  lastBackupAt?: string;
+  /** Optional raw localStorage payloads for isolated native apps (e.g. MTT Poker Academy) included in Life Vault JSON backups */
+  appStorage?: Record<string, string>;
 }

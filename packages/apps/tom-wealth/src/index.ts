@@ -1,6 +1,10 @@
+import { lazy } from 'react';
 import { ArrowLeftRight, PieChart, Rocket, Wallet } from 'lucide-react';
 import { defineTomApp } from '@tom-os/app-kit';
-import { TomWealthApp } from './TomWealthApp';
+
+const TomWealthApp = lazy(() =>
+  import('./TomWealthApp').then((m) => ({ default: m.TomWealthApp }))
+);
 
 export const tomWealthManifest = defineTomApp({
   id: 'tom-wealth',
@@ -87,9 +91,4 @@ export const tomWealthManifest = defineTomApp({
   RootComponent: TomWealthApp,
 });
 
-export { TomWealthApp } from './TomWealthApp';
-export { NetWorthView } from './NetWorthView';
-export { CashflowView } from './CashflowView';
-export { InvestmentsView } from './InvestmentsView';
-export { VenturesView } from './VenturesView';
 export default tomWealthManifest;

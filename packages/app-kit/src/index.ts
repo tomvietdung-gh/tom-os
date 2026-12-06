@@ -59,17 +59,25 @@ export function defineTomApp(manifest: TomAppManifest): TomAppManifest {
   return manifest;
 }
 
+export interface FocusSessionRequest {
+  title: string;
+  minutes?: number;
+  taskId?: string;
+}
+
 export interface TomShellRuntimeContext {
   isGuestMode: boolean;
   guestAppSlug?: string;
   openCommandPalette: () => void;
   openAiSpotlight: (prefillPrompt?: string) => void;
+  startFocusSession: (request: FocusSessionRequest) => void;
 }
 
 export const TomShellContext = createContext<TomShellRuntimeContext>({
   isGuestMode: false,
   openCommandPalette: () => {},
   openAiSpotlight: () => {},
+  startFocusSession: () => {},
 });
 
 export function useTomShell(): TomShellRuntimeContext {

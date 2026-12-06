@@ -1,13 +1,11 @@
+import { lazy } from 'react';
 import { Calendar, Compass, Flame, Scale } from 'lucide-react';
 import { todayIso } from '@tom-os/db';
 import { defineTomApp } from '@tom-os/app-kit';
-import { CompassRoot } from './CompassRoot';
 
-export { CompassRoot } from './CompassRoot';
-export { GoalsView } from './GoalsView';
-export { TasksView } from './TasksView';
-export { CalendarView } from './CalendarView';
-export { DecisionsView } from './DecisionsView';
+const CompassRoot = lazy(() =>
+  import('./CompassRoot').then((m) => ({ default: m.CompassRoot }))
+);
 
 export const tomCompassManifest = defineTomApp({
   id: 'tom-compass',

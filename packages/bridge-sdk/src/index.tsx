@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Maximize2, Minimize2, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { InstalledPlatformApp, ThemeMode } from '@tom-os/db';
 
@@ -11,6 +11,7 @@ export type TomBridgeHostToClientMessage =
       type: 'TOM_OS_SYNC_CONTEXT';
       payload: {
         theme: ThemeMode;
+        privacyMasked: boolean;
         isGuestMode: boolean;
         appSlug: string;
         ownerDisplayName: string;
@@ -31,10 +32,11 @@ export type TomBridgeClientToHostMessage =
 
 /**
  * Lightweight client initializer to paste into any external web app built by Tom
- * so it automatically inherits Tom's OS active theme (`data-theme`) and communicates with the Shell.
+ * so it automatically inherits Tom's OS active theme (`data-theme`), privacy mask, and communicates with the Shell.
  */
 export function initTomBridgeClient(options?: {
   onThemeChange?: (theme: ThemeMode) => void;
+  onPrivacyChange?: (privacyMasked: boolean) => void;
 }) {
   if (typeof window === 'undefined') return () => {};
   const handler = (event: MessageEvent) => {
@@ -42,7 +44,12 @@ export function initTomBridgeClient(options?: {
     if (!msg || msg.source !== 'tom-os-host') return;
     if (msg.type === 'TOM_OS_SYNC_CONTEXT') {
       document.documentElement.setAttribute('data-theme', msg.payload.theme);
+      document.documentElement.setAttribute(
+        'data-tom-privacy',
+        msg.payload.privacyMasked ? 'masked' : 'visible'
+      );
       options?.onThemeChange?.(msg.payload.theme);
+      options?.onPrivacyChange?.(msg.payload.privacyMasked);
     }
   };
   window.addEventListener('message', handler);
@@ -53,18 +60,59 @@ export function initTomBridgeClient(options?: {
   return () => window.removeEventListener('message', handler);
 }
 
+function buildEmbedUrl(rawUrl: string, theme: ThemeMode): string {
+  try {
+    const u = new URL(rawUrl);
+    if (!u.searchParams.has('embed')) u.searchParams.set('embed', 'tom-os');
+    u.searchParams.set('tomTheme', theme);
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+function getTargetOrigin(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl, typeof window !== 'undefined' ? window.location.origin : 'https://localhost');
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Fallback below
+  }
+  return '*';
+}
+
 export const BridgeAppViewport: React.FC<{
   app: InstalledPlatformApp;
   theme: ThemeMode;
+  privacyMasked?: boolean;
   isGuestMode?: boolean;
   onToast?: (title: string, description?: string) => void;
-}> = ({ app, theme, isGuestMode = false, onToast }) => {
+}> = ({ app, theme, privacyMasked = false, isGuestMode = false, onToast }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [bridgeConnected, setBridgeConnected] = useState(false);
 
-  const syncContextToChild = () => {
+  const onToastRef = useRef(onToast);
+  onToastRef.current = onToast;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  const targetOrigin = useMemo(() => getTargetOrigin(app.url), [app.url]);
+
+  const iframeSrc = useMemo(
+    () => buildEmbedUrl(app.url, themeRef.current),
+    // Intentionally omit `theme` so switching themes syncs via postMessage without reloading the iframe
+    [app.url, reloadKey]
+  );
+
+  useEffect(() => {
+    setBridgeConnected(false);
+  }, [app.url, reloadKey]);
+
+  const syncContextToChild = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     const msg: TomBridgeHostToClientMessage = {
@@ -72,32 +120,39 @@ export const BridgeAppViewport: React.FC<{
       type: 'TOM_OS_SYNC_CONTEXT',
       payload: {
         theme,
+        privacyMasked,
         isGuestMode,
         appSlug: app.slug,
         ownerDisplayName: isGuestMode ? 'Guest' : 'Tom',
       },
     };
-    win.postMessage(msg, '*');
-  };
+    win.postMessage(msg, targetOrigin);
+  }, [app.slug, isGuestMode, privacyMasked, targetOrigin, theme]);
+
+  const syncContextRef = useRef(syncContextToChild);
+  syncContextRef.current = syncContextToChild;
 
   useEffect(() => {
     syncContextToChild();
-  }, [theme, isGuestMode, app.slug]);
+  }, [syncContextToChild]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      const iframeWindow = iframeRef.current?.contentWindow;
+      if (iframeWindow && event.source !== iframeWindow) return;
+      if (targetOrigin !== '*' && event.origin !== targetOrigin) return;
       const data = event.data as TomBridgeClientToHostMessage | undefined;
       if (!data || data.source !== 'tom-os-bridge-client') return;
       if (data.type === 'TOM_OS_CLIENT_READY') {
         setBridgeConnected(true);
-        syncContextToChild();
+        syncContextRef.current();
       } else if (data.type === 'TOM_OS_TOAST') {
-        onToast?.(data.payload.title, data.payload.description);
+        onToastRef.current?.(data.payload.title, data.payload.description);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [onToast, theme]);
+  }, [targetOrigin]);
 
   return (
     <div
@@ -181,16 +236,16 @@ export const BridgeAppViewport: React.FC<{
       <iframe
         key={`${app.id}-${reloadKey}`}
         ref={iframeRef}
-        src={app.url}
+        src={iframeSrc}
         title={app.name}
         onLoad={syncContextToChild}
         style={{
           flex: 1,
           width: '100%',
           border: 0,
-          background: '#FFFFFF',
+          background: 'var(--page)',
         }}
-        allow="clipboard-read; clipboard-write"
+        allow="clipboard-read; clipboard-write; camera"
       />
     </div>
   );
