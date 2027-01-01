@@ -16,7 +16,11 @@
     "build": "npm run typecheck && npm run build --workspace=@tom-os/web",
     "preview": "npm run preview --workspace=@tom-os/web",
     "typecheck": "npm run typecheck --workspace=@tom-os/web",
-    "create-tom-app": "node scripts/create-tom-app.mjs"
+    "create-tom-app": "node scripts/create-tom-app.mjs",
+    "automation:start": "node automation/server.mjs",
+    "automation:check": "node automation/server.mjs --once",
+    "automation:test": "node --test automation/*.test.mjs",
+    "automation:setup": "node automation/setup.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.41.0",

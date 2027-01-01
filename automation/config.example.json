@@ -1,0 +1,15 @@
+{
+  "workspaces": [
+    {
+      "id": "content-pilot",
+      "label": "Content Lab",
+      "root": "D:/replace-with-your-local-repository",
+      "statusFiles": ["STATUS.md", "channels/example/STATUS.md"],
+      "reviewFiles": ["channels/example/README.md"],
+      "staleAfterDays": 7
+    }
+  ],
+  "schedules": [
+    {"workspace": "content-pilot", "workflow": "repo-brief", "everyMinutes": 1440, "enabled": false}
+  ]
+}
