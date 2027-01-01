@@ -55,3 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\skills\tom-os-app-builder\install.ps1
 - `packages/bridge-sdk` (`@tom-os/bridge`) — PostMessage RPC SDK nhúng không viền các Web App độc lập trên Vercel.
 - `packages/apps/*` — Toàn bộ các ứng dụng Native (`tom-compass`, `tom-wealth`, `tom-life`, `tom-brain` + các mini-app mở rộng).
 - `api/*` — Các hàm Serverless sẵn sàng triển khai trên Vercel.
+
+## Automation Center — nền tảng điều phối (v0.1)
+
+Mở **App Studio → Automation Center**. Runtime riêng chạy trên máy sản xuất, với queue bền vững, lịch chạy read-only, nhật ký, phê duyệt theo hash và Telegram tùy chọn. Không tự đăng hoặc sửa nội dung đã duyệt. Xem [hướng dẫn setup và roadmap](automation/README.md).

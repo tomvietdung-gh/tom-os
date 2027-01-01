@@ -1,0 +1,53 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tom Automation</title>
+<style>
+:root{color-scheme:light dark;--page:#f5f6f4;--surface:#fff;--text:#17221e;--muted:#5c6b64;--line:#dce3de;--accent:#22664d;--accenttext:white;--soft:#e9f3ed;--warn:#8a4a13;--danger:#a23131}
+@media(prefers-color-scheme:dark){:root{--page:#141c19;--surface:#202c26;--text:#edf4ee;--muted:#b0c1b7;--line:#3a4940;--accent:#8dd7ac;--accenttext:#163224;--soft:#2c4738;--warn:#edb875;--danger:#ffa2a2}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:15px/1.55 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.04em}h2{font-size:19px}h3{font-size:16px}small,.muted{color:var(--muted)}.card{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:20px}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.metric{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 16px}.metric strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.split{justify-content:space-between}
+button,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--surface);color:var(--text)}button{cursor:pointer;font-weight:600}button.primary{background:var(--accent);color:var(--accenttext);border-color:transparent}button:disabled{opacity:.5;cursor:default}select{max-width:100%}.pill{background:var(--soft);padding:4px 9px;border-radius:99px;font-size:12px;font-weight:600}.danger{color:var(--danger)}.warn{color:var(--warn)}.job{padding:15px 0;border-bottom:1px solid var(--line)}.job:last-child{border:0;padding-bottom:0}.job button{font-size:13px}.details{padding:11px 13px;background:var(--page);border-radius:9px;margin-top:9px;overflow-wrap:anywhere}.details ul{padding-left:20px;margin:8px 0}.details code{font-size:11px;overflow-wrap:anywhere}.event{padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:13px}.status{min-height:24px;margin-top:8px}.tabular{font-variant-numeric:tabular-nums}@media(max-width:600px){.kpi{grid-template-columns:repeat(2,1fr)}.row select{width:100%}.card{padding:15px}main{padding:18px 12px 40px}}
+</style></head><body><main>
+<header><div><small>Tom OS / Automation Center</small><h1>Phòng điều phối</h1><p class="muted">Workspace riêng biệt · lưu trạng thái bền vững · không tự xuất bản.</p></div><button id="refresh">Làm mới</button></header>
+<div class="kpi" id="metrics"></div>
+<section class="card"><div class="row split"><h2>Tác vụ mới</h2><span id="health" class="pill">Đang kết nối…</span></div><p class="muted">Chạy kiểm tra tài liệu trong workspace đã cấu hình.</p><div class="row" style="margin-top:14px"><select id="workspace" aria-label="Workspace"></select><select id="workflow" aria-label="Workflow"><option value="repo-brief">Kiểm tra trạng thái repo</option><option value="review-bundle">Kiểm tra bộ tài liệu cần duyệt</option></select><button class="primary" id="run">Chạy tác vụ</button></div><p class="status muted" id="feedback" role="status"></p></section>
+<section class="card"><div class="row split"><h2>Hàng đợi &amp; phê duyệt</h2><small id="count"></small></div><div id="jobs"></div></section>
+<section class="card"><h2>Lịch chạy</h2><div id="schedules"></div><p class="muted" id="bot"></p></section>
+<section class="card"><h2>Nhật ký thực thi</h2><div id="events"></div></section>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const stateLabels={queued:'Chờ chạy',running:'Đang chạy',awaiting_approval:'Cần duyệt',approved:'Đã duyệt',rejected:'Từ chối',succeeded:'Hoàn thành',failed:'Lỗi'};
+const fmt=n=>new Date(n).toLocaleString('vi-VN');
+let busy=false;
+async function request(url,body){const response=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Không thực hiện được');return data;}
+const feedback=(s,err=false)=>{$('feedback').textContent=s;$('feedback').className='status '+(err?'danger':'muted')};
+async function decide(j,decision){if(busy)return;busy=true;try{await request('/api/review',{id:j.id,digest:j.result_digest,decision});feedback('Đã ghi nhận quyết định cho hash hiện tại. Không có tác vụ xuất bản.');}catch(e){feedback(e.message,true)}finally{busy=false;await refresh()}}
+function render(data){
+  const current=$('workspace').value;
+  $('workspace').replaceChildren(...data.workspaces.map(w=>{const n=el('option',w.label);n.value=w.id;return n}));if(data.workspaces.some(w=>w.id===current))$('workspace').value=current;
+  const counts=data.counts; $('metrics').replaceChildren(...[['Chờ xử lý',(counts.queued||0)+(counts.running||0)],['Cần duyệt',counts.awaiting_approval||0],['Đã hoàn thành',(counts.succeeded||0)+(counts.approved||0)],['Lỗi',counts.failed||0]].map(([label,n])=>{const a=el('div',undefined,'metric');a.append(el('small',label),el('strong',n));return a}));
+  const healthy=data.health.heartbeat&&Date.now()-Date.parse(data.health.heartbeat)<15000&&!data.health.lastWorkerError;
+  $('health').textContent=healthy?'Worker hoạt động':'Chưa xác minh worker';$('count').textContent=data.jobs.length+' tác vụ gần đây';
+  $('jobs').replaceChildren(...data.jobs.map(j=>{
+    const a=el('article',undefined,'job'),head=el('div',undefined,'row split'),title=el('div');
+    title.append(el('h3',data.workflows[j.workflow]?.label||j.workflow),el('small',j.workspace+' · '+fmt(j.created_at)+' · Lần thử '+j.attempts));
+    head.append(title,el('span',stateLabels[j.status]||j.status,'pill'));a.append(head);
+    if(j.error)a.append(el('p',j.error,'danger'));
+    if(j.result){const d=el('details',undefined,'details');d.append(el('summary','Kết quả · '+j.id.slice(0,8)));
+      d.append(el('p',j.result.conclusion||''));if(j.result.revision)d.append(el('p','Git local: '+j.result.revision.slice(0,12)+(j.result.dirty?' · có thay đổi local':''),'muted'));
+      const ul=el('ul');for(const f of j.result.files||[]){ul.append(el('li',f.path+' · '+f.state+(f.sourceUpdated?' · '+f.sourceUpdated:'')+(f.stale?' · cũ':'')))}d.append(ul);
+      for(const flag of j.result.flags||[])d.append(el('p',flag,'warn'));
+      if(j.result_digest)d.append(el('code','SHA-256: '+j.result_digest));a.append(d);
+    }
+    if(j.status==='awaiting_approval'){const bar=el('div',undefined,'row');bar.style.marginTop='10px';const y=el('button','Duyệt bộ hash','primary'),n=el('button','Từ chối');y.onclick=()=>decide(j,'approved');n.onclick=()=>decide(j,'rejected');bar.append(y,n);a.append(bar,el('small','Chỉ xác nhận bộ tài liệu, không đăng nội dung.'))}
+    return a;
+  }));if(!data.jobs.length)$('jobs').append(el('p','Chưa có tác vụ. Chọn workspace và chạy kiểm tra đầu tiên.','muted'));
+  $('schedules').replaceChildren(...data.schedules.map(s=>el('p',s.workspace+' · '+s.workflow+' · '+s.everyMinutes+' phút · '+(s.enabled?'Bật':'Tắt'))));if(!data.schedules.length)$('schedules').append(el('p','Chưa đặt lịch.','muted'));
+  $('bot').textContent=data.health.botConfigured?'Telegram đã cấu hình · '+(data.health.botLastOk?'Lần kết nối thành công: '+fmt(Number(data.health.botLastOk)):'chưa xác minh kết nối'):'Telegram chưa cấu hình.';
+  $('events').replaceChildren(...data.events.map(e=>el('div',fmt(e.at)+' · '+e.kind+' · '+e.actor+' · '+e.job_id.slice(0,8),'event')));
+  if(!data.events.length)$('events').append(el('p','Chưa có nhật ký.','muted'));
+}
+let refreshing=false;async function refresh(){if(refreshing)return;refreshing=true;try{render(await request('/api/snapshot'))}catch(e){$('health').textContent='Mất kết nối';feedback(e.message,true)}finally{refreshing=false}}
+$('refresh').onclick=refresh;$('run').onclick=async()=>{if(busy)return;busy=true;$('run').disabled=true;try{const r=await request('/api/run',{workspace:$('workspace').value,workflow:$('workflow').value,requestId:crypto.randomUUID()});feedback('Đã tạo tác vụ '+r.id.slice(0,8));}catch(e){feedback(e.message,true)}finally{busy=false;$('run').disabled=false;await refresh()}};
+refresh();setInterval(refresh,4000);
+</script></body></html>
